@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  VENDOR
+}
+
+enum DocumentFormat {
+  PDF
+  DOCX
+  PPTX
+}
+
+enum OrderStatus {
+  PAID
+  APPROVED
+  PRINTING
+  COMPLETED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  studentId    String?
+  phone        String?
+  department   String?
+  shopName     String?
+  printerName  String?
+  createdAt    DateTime @default(now())
+
+  orders    Order[]
+  documents Document[]
+}
+
+model Document {
+  id           String         @id @default(cuid())
+  fileName     String
+  format       DocumentFormat
+  sizeBytes    Int
+  pages        Int
+  storageKey   String
+  uploadedById String
+  createdAt    DateTime       @default(now())
+
+  uploadedBy User    @relation(fields: [uploadedById], references: [id])
+  orders     Order[]
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  code         String      @unique
+  studentId    String
+  documentId   String
+  status       OrderStatus @default(PAID)
+  color        Boolean     @default(false)
+  sides        String      @default("single")
+  copies       Int         @default(1)
+  pages        Int
+  total        Int
+  rejectReason String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  student   User         @relation(fields: [studentId], references: [id])
+  document  Document     @relation(fields: [documentId], references: [id])
+  payment   Payment?
+  events    OrderEvent[]
+
+  @@index([status])
+  @@index([studentId])
+}
+
+model OrderEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  note      String
+  actor     String
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  method    String
+  reference String
+  amount    Int
+  paidAt    DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}

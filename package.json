@@ -1,0 +1,23 @@
+{
+  "name": "printq",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PrintQ – smart campus printing platform (academic demonstration monorepo)",
+  "workspaces": [
+    "apps/prototype",
+    "apps/app",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev:prototype": "npm run dev -w @printq/prototype",
+    "dev:app": "npm run dev -w @printq/app",
+    "dev:api": "npm run dev -w @printq/api",
+    "dev:agent": "node scripts/dev-agent.mjs",
+    "setup:agent": "node scripts/setup-agent.mjs",
+    "build": "npm run build -w @printq/prototype && npm run build -w @printq/app && npm run build -w @printq/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  }
+}

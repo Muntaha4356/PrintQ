@@ -1,0 +1,29 @@
+node_modules/
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# environment
+.env
+.env.local
+.env.*.local
+
+# python agent
+apps/agent/.venv/
+**/__pycache__/
+*.pyc
+apps/agent/state/
+
+# backend local storage
+apps/api/storage/
+
+# logs / editor / OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

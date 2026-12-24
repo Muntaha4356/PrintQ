@@ -1,0 +1,9 @@
+- Frontend: Next.js, React, TypeScript.
+- Backend: NestJS, Node.js.
+- Database: PostgreSQL with Prisma.
+- File Storage: Cloudflare R2
+- Print Agent: Python.
+- Document Conversion: LibreOffice for converting DOCX/PPTX to PDF.
+- Printing: Operating system's printer driver and print spooler.
+- Communication: Secure WebSocket connection between backend and Print Agent.
+- Payments: EasyPaisa/JazzCash integration.
