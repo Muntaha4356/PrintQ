@@ -25,15 +25,7 @@ const SPRIG_SMALL: Decor = {
 };
 
 const STUDENT_DASHBOARD: Scene = {
-  topRight: [
-    SPRIG_TOP_RIGHT,
-    {
-      src: "/stickers/fairy.png",
-      className:
-        "hidden right-6 top-8 w-20 drop-shadow-[0_6px_14px_oklch(0.75_0.13_80/0.45)] sm:block lg:right-12 lg:top-10 lg:w-24",
-    },
-    { src: "/stickers/pixie-dust.png", className: "hidden right-28 top-24 w-24 opacity-90 lg:block" },
-  ],
+  topRight: [SPRIG_TOP_RIGHT],
   bottomLeft: [
     {
       src: "/stickers/bunny-laptop.png",
@@ -237,20 +229,20 @@ export function GoldenDecor() {
         />
       </svg>
 
-      {/* Fairy core layer on every portal page */}
-      <span className="fairy-float absolute right-8 top-4 z-[1] hidden [--tilt:4deg] lg:block">
+      {/* Fairy core layer on every portal page — left side, just after the sidebar */}
+      <span className="fairy-float absolute left-40 top-12 z-[100] hidden [--tilt:4deg] lg:block">
         <img
           src="/stickers/fairy.png"
           alt=""
           draggable={false}
-          className="w-24 rotate-3 select-none drop-shadow-[0_10px_24px_oklch(0.78_0.13_82/0.65)] xl:w-28"
+          className="w-20 rotate-3 select-none drop-shadow-[0_10px_24px_oklch(0.78_0.13_82/0.65)] lg:w-24 xl:w-28"
         />
       </span>
       <img
         src="/stickers/pixie-dust.png"
         alt=""
         draggable={false}
-        className="pointer-events-none absolute right-32 top-28 z-[1] hidden w-28 select-none opacity-90 lg:block"
+        className="pointer-events-none absolute left-24 top-32 z-[1] hidden w-24 select-none opacity-90 lg:block xl:w-28"
       />
       <span className="fairy-float absolute left-[4%] top-[34%] z-[1] hidden [animation-delay:-2.5s] [--tilt:-8deg] xl:block">
         <img
