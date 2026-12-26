@@ -70,6 +70,21 @@ export class AuthService {
     if (role === Role.VENDOR && !body.shopName?.trim()) {
       throw new BadRequestException("Shop name is required for vendor accounts");
     }
+    if (role === Role.VENDOR) {
+      // The rest of the backend assumes a single vendor: GET /vendor/profile
+      // always returns the oldest vendor account, and the orders endpoints let
+      // ANY vendor see and approve/reject ALL orders platform-wide (there is no
+      // per-vendor scoping). Silently allowing a second vendor to register
+      // would let it act on every student's orders while never being shown as
+      // the vendor profile students see, so we block it here until the system
+      // is redesigned for multiple vendors.
+      const existingVendor = await this.prisma.user.findFirst({ where: { role: Role.VENDOR } });
+      if (existingVendor) {
+        throw new ConflictException(
+          "A vendor account already exists. PrintQ currently supports a single vendor.",
+        );
+      }
+    }
 
     try {
       const user = await this.prisma.user.create({

@@ -38,6 +38,18 @@ See `docs/ARCHITECTURE.md` for the full layout and data flow.
 | `npm run dev:api` | Backend API (NestJS) | http://localhost:4000 |
 | `npm run dev:agent` | Desktop Print Agent (Python) | desktop window |
 
+From `apps/api` (after `DATABASE_URL` is set and migrations are applied with `npx prisma migrate deploy`):
+
+| Command | What it does |
+|---|---|
+| `npx prisma db seed` | Creates one demo vendor + two demo students (password `password123`) and 5 sample orders across every status, so the frontend has real data to show once it's wired to the backend |
+
+From the repo root, once the API is running:
+
+| Command | What it does |
+|---|---|
+| `BASE_URL=http://localhost:4000 ./scripts/smoke-test.sh` | Curl-based end-to-end test of every backend endpoint (auth, users, documents, pricing, orders, agent) |
+
 ## Current status
 
 - **Prototype** – functional end-to-end demo with sample users, documents, orders, mock payments, vendor approval and printing status simulation.

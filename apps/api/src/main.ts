@@ -2,7 +2,34 @@ import { RequestMethod } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 
+const DEV_JWT_SECRET = "printq-local-secret-change-me";
+const DEV_AGENT_TOKEN = "dev-agent-token";
+
+/**
+ * Refuse to boot in production with the hard-coded development fallback
+ * secrets. TokenService/AgentGateway/AgentFilesController still fall back to
+ * these values when the env vars are unset so that local `npm run dev` keeps
+ * working with zero config, but shipping those defaults to a real deployment
+ * would mean every login token and every agent/document download could be
+ * forged by anyone who read this source file.
+ */
+function assertProductionSecrets(): void {
+  if (process.env.NODE_ENV !== "production") return;
+  const problems: string[] = [];
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === DEV_JWT_SECRET) {
+    problems.push("JWT_SECRET must be set to a long random string in production");
+  }
+  if (!process.env.AGENT_TOKEN || process.env.AGENT_TOKEN === DEV_AGENT_TOKEN) {
+    problems.push("AGENT_TOKEN must be set to a long random string in production");
+  }
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(`[FATAL] ${problem}`);
+    process.exit(1);
+  }
+}
+
 async function bootstrap() {
+  assertProductionSecrets();
   const app = await NestFactory.create(AppModule);
   const allowedOrigins = new Set([
     "https://zingy-marigold-fc3a0d.netlify.app",

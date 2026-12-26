@@ -139,6 +139,19 @@ export class OrdersService {
       where.OR = textMatches;
     }
 
+    // The frontend has no pagination UI yet, so a caller that supplies neither
+    // `page` nor `pageSize` gets every matching order (previously this silently
+    // defaulted to pageSize=20, which would hide orders past the first page
+    // from the vendor dashboard with no way to reach them). Pagination still
+    // works for callers that explicitly ask for it.
+    if (pageInput === undefined && pageSizeInput === undefined) {
+      return this.prisma.order.findMany({
+        where,
+        include: ORDER_INCLUDE,
+        orderBy: { createdAt: "desc" },
+      });
+    }
+
     const page = pageInput ? Number(pageInput) : 1;
     const pageSize = pageSizeInput ? Number(pageSizeInput) : 20;
     if (!Number.isInteger(page) || page < 1) {
@@ -175,7 +188,13 @@ export class OrdersService {
       rejected: 0,
       all: 0,
     };
-    let orderValue = 0;
+    // Rejected orders are excluded from both fields below: the frontend's own
+    // "Total spent" / "Order value" stat cards filter out rejected orders
+    // (see profile-page.tsx / student/page.tsx), so the API must match that or
+    // the two will disagree once this endpoint is wired up. `orderValue` is
+    // kept as an alias of `totalSpent` for API-consumer clarity (vendor side
+    // calls it "Order value", student side calls it "Total spent" – same
+    // underlying number).
     let totalSpent = 0;
     for (const group of groups) {
       const key = group.status.toLowerCase() as keyof typeof counts;
@@ -183,9 +202,7 @@ export class OrdersService {
         counts[key] = group._count._all;
         counts.all += group._count._all;
       }
-      const value = group._sum.total ?? 0;
-      orderValue += value;
-      if (group.status !== OrderStatus.REJECTED) totalSpent += value;
+      if (group.status !== OrderStatus.REJECTED) totalSpent += group._sum.total ?? 0;
     }
 
     const activeOrders = counts.paid + counts.approved + counts.printing;
@@ -197,7 +214,7 @@ export class OrdersService {
       completedOrders,
       totalOrders: counts.all,
       totalSpent,
-      orderValue,
+      orderValue: totalSpent,
     };
   }
 

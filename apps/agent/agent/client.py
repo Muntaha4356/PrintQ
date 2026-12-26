@@ -9,7 +9,7 @@ import websocket  # provided by websocket-client
 
 from .config import AgentConfig
 from .models import PrintJob
-from .printers import print_file
+from .printers import PrintOptions, print_file
 from .state import StateStore
 
 Event = dict[str, str]
@@ -103,8 +103,13 @@ class AgentClient:
             self._emit("error", "Ignored print job without a jobId")
             return
 
-        if self.state.has_started(job.job_id):
-            self._emit("info", f"Duplicate job {job.job_id} ignored – already handled")
+        # Only a *completed* job is skipped. A job the backend resends after a
+        # reconnect (status still APPROVED/PRINTING there) may have a local
+        # "started" record from a previous run that never finished — e.g. this
+        # process crashed or lost its connection mid-print — so it must be
+        # retried, not treated as a duplicate.
+        if self.state.has_completed(job.job_id):
+            self._emit("info", f"Duplicate job {job.job_id} ignored – already completed")
             return
 
         threading.Thread(
@@ -133,7 +138,8 @@ class AgentClient:
             target = self._download_path(job)
             target.write_bytes(response.content)
 
-            ok, detail = print_file(target, self.printer_name)
+            options = PrintOptions.from_dict(job.options)
+            ok, detail = print_file(target, self.printer_name, options)
             if ok:
                 self.state.mark_completed(job.job_id)
                 self._send(

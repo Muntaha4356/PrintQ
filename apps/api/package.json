@@ -10,7 +10,11 @@
     "release": "prisma migrate deploy",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "prisma:seed": "prisma db seed"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",

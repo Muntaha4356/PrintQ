@@ -15,6 +15,11 @@ type OrderWithDocument = Prisma.OrderGetPayload<{ include: { document: true } }>
 interface AgentInfo {
   printer: string;
   connectedAt: Date;
+  /** Jobs already sent to this specific connection, so a register-time resend
+   * does not duplicate a job pushed moments earlier on the same socket. This is
+   * scoped per-connection (not global) so that a reconnecting agent always gets
+   * a fresh resend of anything still outstanding in the database. */
+  sentJobs: Set<string>;
 }
 
 interface AgentMessage {
@@ -30,7 +35,6 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(AgentGateway.name);
   private wss?: WebSocketServer;
   private readonly clients = new Map<WebSocket, AgentInfo>();
-  private readonly dispatched = new Set<string>();
 
   constructor(
     private readonly adapterHost: HttpAdapterHost,
@@ -109,7 +113,7 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
         return;
       }
       const printer = String(message.printer ?? "default").slice(0, 120);
-      this.clients.set(socket, { printer, connectedAt: new Date() });
+      this.clients.set(socket, { printer, connectedAt: new Date(), sentJobs: new Set() });
       this.send(socket, {
         type: "registered",
         printer,
@@ -118,8 +122,12 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
       this.logger.log(`Agent registered (printer: ${printer})`);
 
       try {
+        // Resend anything still outstanding: orders approved but never picked up
+        // (e.g. the previous agent connection died before sending job_started),
+        // and orders left mid-print by a previous connection (job_started was
+        // acked but job_completed/job_failed never arrived) are retried too.
         const pending = await this.prisma.order.findMany({
-          where: { status: OrderStatus.APPROVED },
+          where: { status: { in: [OrderStatus.APPROVED, OrderStatus.PRINTING] } },
           include: { document: true },
           orderBy: { updatedAt: "asc" },
         });
@@ -182,10 +190,12 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private sendJobTo(order: OrderWithDocument, socket: WebSocket): void {
-    if (this.dispatched.has(order.id)) return;
     if (socket.readyState !== WebSocket.OPEN) return;
+    const info = this.clients.get(socket);
+    if (!info) return;
+    if (info.sentJobs.has(order.id)) return;
 
-    this.dispatched.add(order.id);
+    info.sentJobs.add(order.id);
     this.send(socket, {
       type: "print_job",
       jobId: order.id,

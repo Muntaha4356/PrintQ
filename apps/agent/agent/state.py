@@ -34,9 +34,9 @@ class StateStore:
         with self._lock:
             return self._data["jobs"].get(job_id)
 
-    def has_started(self, job_id: str) -> bool:
+    def has_completed(self, job_id: str) -> bool:
         record = self.get(job_id)
-        return bool(record and record.get("status") in ("started", "completed"))
+        return bool(record and record.get("status") == "completed")
 
     def mark_started(self, job_id: str) -> None:
         with self._lock:
