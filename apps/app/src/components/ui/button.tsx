@@ -9,7 +9,7 @@ const base =
 
 const variantClasses: Record<ButtonVariant, string> = {
   default:
-    "bg-gradient-to-b from-[oklch(0.46_0.085_48)] to-primary text-primary-foreground shadow-gold hover:brightness-105",
+    "bg-gradient-to-b from-[#0087AD] to-primary text-primary-foreground shadow-gold hover:brightness-105",
   secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
   outline:
     "border border-border bg-card text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",

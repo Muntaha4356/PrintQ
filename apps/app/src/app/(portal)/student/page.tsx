@@ -10,46 +10,17 @@ import { Card } from "@/components/ui/card";
 import { formatPKR, formatPresetOptions, timeAgo } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
-function GoldenFlourish({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 160 40" className={className} aria-hidden="true" fill="none">
-      <path
-        d="M4 30c24-25 52-30 84-20 15 5 28 2 42-8"
-        stroke="url(#goldFlourish)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M134 2l3.1 9.6 9.9 3.1-9.9 3.1-3.1 9.6-3.1-9.6-9.9-3.1 9.9-3.1L134 2z"
-        fill="url(#goldFlourish)"
-      />
-      <defs>
-        <linearGradient id="goldFlourish" x1="0" y1="0" x2="160" y2="0" gradientUnits="userSpaceOnUse">
-          <stop stopColor="oklch(0.72 0.11 65)" />
-          <stop offset="1" stopColor="oklch(0.84 0.14 85)" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
-
 function StatCard({
   icon: Icon,
   label,
   value,
-  sticker,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
   value: string;
-  sticker: string;
 }) {
   return (
-    <Card
-      className="flex items-center gap-4 rounded-2xl p-5"
-      sticker={sticker}
-      stickerClassName="bottom-2 right-2 w-14 opacity-80"
-    >
+    <Card className="flex items-center gap-4 rounded-2xl p-5">
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-secondary to-accent/70 text-primary shadow-xs ring-1 ring-inset ring-border">
         <Icon className="h-5 w-5" />
       </span>
@@ -87,7 +58,6 @@ export default function StudentDashboardPage() {
             <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground sm:text-[2.75rem] sm:leading-none">
               Hi, {activeStudent.name.split(" ")[0]}
             </h1>
-            <GoldenFlourish className="mb-1 hidden h-9 w-40 sm:block" />
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             {activeStudent.email} · {activeStudent.studentId}
@@ -105,9 +75,9 @@ export default function StudentDashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon={FileIcon} sticker="/stickers/flying-documents.png" label="Active orders" value={String(activeCount)} />
-        <StatCard icon={CheckIcon} sticker="/stickers/checklist.png" label="Completed" value={String(completedCount)} />
-        <StatCard icon={CreditCardIcon} sticker="/stickers/envelope.png" label="Total spent" value={formatPKR(totalSpent)} />
+        <StatCard icon={FileIcon} label="Active orders" value={String(activeCount)} />
+        <StatCard icon={CheckIcon} label="Completed" value={String(completedCount)} />
+        <StatCard icon={CreditCardIcon} label="Total spent" value={formatPKR(totalSpent)} />
       </div>
 
       <section>
@@ -118,13 +88,6 @@ export default function StudentDashboardPage() {
 
         {myOrders.length === 0 ? (
           <div className="relative mt-4 rounded-2xl border border-dashed border-border bg-card p-10 text-center shadow-card">
-            <img
-              src="/stickers/paper-stack.png"
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="pointer-events-none absolute bottom-3 right-3 w-20 select-none opacity-70"
-            />
             <p className="text-sm font-medium text-foreground">No orders yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Create your first print order to see it tracked here.
@@ -135,19 +98,12 @@ export default function StudentDashboardPage() {
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            {myOrders.map((order, index) => (
+            {myOrders.map((order) => (
               <Link
                 key={order.id}
                 href={`/student/orders/${order.id}`}
                 className="relative flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 hover:shadow-gold sm:flex-row sm:items-center sm:justify-between sm:p-5"
               >
-                <img
-                  src={["/stickers/paper-plane.png", "/stickers/open-book.png", "/stickers/magic-wand.png"][index % 3]}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  className="pointer-events-none absolute bottom-1 right-1 z-0 w-12 select-none opacity-60"
-                />
                 <div className="relative z-10 flex min-w-0 items-start gap-3">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-secondary to-accent/70 text-primary shadow-xs ring-1 ring-inset ring-border">
                     <FileIcon className="h-5 w-5" />

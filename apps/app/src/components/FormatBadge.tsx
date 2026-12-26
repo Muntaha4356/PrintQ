@@ -1,9 +1,9 @@
 import type { DocumentFormat } from "@/lib/types";
 
 const FORMAT_STYLES: Record<DocumentFormat, string> = {
-  pdf: "bg-rose-100 text-rose-600 ring-rose-200",
-  docx: "bg-sky-100 text-sky-700 ring-sky-200",
-  pptx: "bg-orange-100 text-orange-700 ring-orange-200",
+  pdf: "bg-[#FBF0D2] text-[#6B4A0F] ring-[#F2B84B]/40",
+  docx: "bg-[#E7F6FC] text-[#0A5570] ring-[#00A6D6]/35",
+  pptx: "bg-[#ECEDEA] text-[#14151A] ring-[#14151A]/20",
 };
 
 export function FormatBadge({ format }: { format: DocumentFormat }) {

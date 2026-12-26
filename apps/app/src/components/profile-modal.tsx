@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon, XIcon } from "./icons";
-import { SparkleField } from "./sparkle-field";
 import { UserAvatar } from "./user-avatar";
 import { defaultAvatarFor } from "@/lib/avatars";
 import { Button } from "./ui/button";
@@ -61,38 +60,7 @@ export function ProfileModal({
 
       <Card className="page-slide-enter relative z-10 max-h-[92vh] w-full max-w-2xl overflow-y-auto border-border/80 p-0 shadow-2xl">
         {/* Decorative banner with sparkles + stickers */}
-        <div className="relative h-28 overflow-hidden bg-gradient-to-br from-primary via-[oklch(0.46_0.085_48)] to-secondary/80 sm:h-32">
-          <SparkleField className="opacity-90" />
-          <img
-            src="/stickers/botanical-sprig.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-6 -top-6 w-32 rotate-6 select-none opacity-80 saturate-[0.85]"
-          />
-          <img
-            src="/stickers/fairy.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute right-16 top-4 w-16 select-none opacity-95 drop-shadow-md sm:w-20"
-          />
-          <img
-            src="/stickers/pixie-dust.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute right-3 top-2 w-14 select-none opacity-75 sm:w-16"
-          />
-          <img
-            src="/stickers/fairy-wings.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute left-20 bottom-1 w-12 select-none opacity-80 saturate-[0.85]"
-          />
-          <img
-            src="/stickers/pixie-dust-bottle.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute right-36 top-6 hidden w-10 select-none opacity-75 sm:block"
-          />
+        <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#14151A] via-[#0A6F8E] to-primary sm:h-32">
         </div>
 
         <button
@@ -243,7 +211,7 @@ export function ProfileModal({
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
               {saved ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
                   <CheckIcon className="h-3.5 w-3.5" />
                   Profile updated
                 </span>

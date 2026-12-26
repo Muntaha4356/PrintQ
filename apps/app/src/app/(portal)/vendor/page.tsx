@@ -26,20 +26,14 @@ function StatBox({
   label,
   value,
   hint,
-  sticker,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
   value: number;
   hint: string;
-  sticker: string;
 }) {
   return (
-    <Card
-      className="flex items-center gap-4 rounded-2xl p-5"
-      sticker={sticker}
-      stickerClassName="bottom-2 right-2 w-14 opacity-80"
-    >
+    <Card className="flex items-center gap-4 rounded-2xl p-5">
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-secondary to-accent/70 text-primary shadow-xs ring-1 ring-inset ring-border">
         <Icon className="h-5 w-5" />
       </span>
@@ -81,18 +75,18 @@ export default function VendorDashboardPage() {
         </div>
         <div className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs sm:self-auto">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00A6D6] opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00A6D6]" />
           </span>
           Print Agent connected · {vendor.printerName ?? "Default printer"}
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatBox icon={FileIcon} sticker="/stickers/checklist.png" label="Awaiting approval" value={counts.paid} hint="Paid – needs review" />
-        <StatBox icon={ShieldIcon} sticker="/stickers/paper-plane.png" label="Queued for printer" value={counts.approved} hint="Sent to Print Agent" />
-        <StatBox icon={LogoIcon} sticker="/stickers/printer.png" label="Printing" value={counts.printing} hint="In progress now" />
-        <StatBox icon={CheckIcon} sticker="/stickers/fairy-wings.png" label="Completed" value={counts.completed} hint="Ready for pickup" />
+        <StatBox icon={FileIcon} label="Awaiting approval" value={counts.paid} hint="Paid – needs review" />
+        <StatBox icon={ShieldIcon} label="Queued for printer" value={counts.approved} hint="Sent to Print Agent" />
+        <StatBox icon={LogoIcon} label="Printing" value={counts.printing} hint="In progress now" />
+        <StatBox icon={CheckIcon} label="Completed" value={counts.completed} hint="Ready for pickup" />
       </div>
 
       <section>
@@ -126,13 +120,6 @@ export default function VendorDashboardPage() {
 
         {visible.length === 0 ? (
           <div className="relative rounded-2xl border border-dashed border-border bg-card p-10 text-center shadow-card">
-            <img
-              src="/stickers/open-book.png"
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="pointer-events-none absolute bottom-3 right-3 w-20 select-none opacity-70"
-            />
             <p className="text-sm font-medium text-foreground">No orders in this view</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Pick another filter to see the rest of the orders.
@@ -140,7 +127,7 @@ export default function VendorDashboardPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {visible.map((order, index) => {
+            {visible.map((order) => {
               const student = state.students.find((s) => s.id === order.studentId);
               return (
                 <Link
@@ -148,13 +135,6 @@ export default function VendorDashboardPage() {
                   href={`/vendor/orders/${order.id}`}
                   className="relative flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 hover:shadow-gold sm:flex-row sm:items-center sm:justify-between sm:p-5"
                 >
-                  <img
-                    src={["/stickers/flying-documents.png", "/stickers/envelope.png", "/stickers/coffee.png"][index % 3]}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="pointer-events-none absolute bottom-1 right-1 z-0 w-12 select-none opacity-60"
-                  />
                   <div className="relative z-10 flex min-w-0 items-start gap-3">
                     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-secondary to-accent/70 text-primary shadow-xs ring-1 ring-inset ring-border">
                       <FileIcon className="h-5 w-5" />

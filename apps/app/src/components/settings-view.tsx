@@ -136,8 +136,6 @@ export function SettingsView({ role }: { role: Role }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card
           className="p-5 sm:p-6"
-          sticker="/stickers/pixie-dust.png"
-          stickerClassName="top-3 right-3 w-14 opacity-75"
         >
           <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
           <div className="mt-5 space-y-5">
@@ -163,8 +161,6 @@ export function SettingsView({ role }: { role: Role }) {
         {isStudent ? (
           <Card
             className="p-5 sm:p-6"
-            sticker="/stickers/printer.png"
-            stickerClassName="bottom-3 right-3 w-16 opacity-55"
           >
             <h2 className="text-sm font-semibold text-foreground">Print defaults</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -257,8 +253,6 @@ export function SettingsView({ role }: { role: Role }) {
         ) : (
           <Card
             className="p-5 sm:p-6"
-            sticker="/stickers/printer.png"
-            stickerClassName="bottom-3 right-3 w-16 opacity-55"
           >
             <h2 className="text-sm font-semibold text-foreground">Printing defaults</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -286,7 +280,7 @@ export function SettingsView({ role }: { role: Role }) {
                 </Button>
               </div>
               {printerSaved && (
-                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
                   <CheckIcon className="h-3.5 w-3.5" />
                   Printer updated
                 </p>
@@ -301,8 +295,6 @@ export function SettingsView({ role }: { role: Role }) {
 
       <Card
         className="p-5 sm:p-6"
-        sticker="/stickers/pixie-dust-bottle.png"
-        stickerClassName="bottom-3 right-3 w-14 opacity-65"
       >
         <h2 className="text-sm font-semibold text-foreground">Account</h2>
         <p className="mt-1 text-sm text-muted-foreground">

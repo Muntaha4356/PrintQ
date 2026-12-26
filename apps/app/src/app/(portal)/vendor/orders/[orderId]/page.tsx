@@ -100,8 +100,6 @@ export default function VendorOrderDetailPage() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card
           className="p-5 sm:p-6"
-          sticker="/stickers/open-book.png"
-          stickerClassName="top-4 right-4 w-14 opacity-70"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-foreground">Document preview</h2>
@@ -145,8 +143,6 @@ export default function VendorOrderDetailPage() {
         <div className="space-y-5">
           <Card
             className="p-5 sm:p-6"
-            sticker="/stickers/fairy-wings.png"
-            stickerClassName="top-4 right-4 w-14 opacity-65"
           >
             <h2 className="text-sm font-semibold text-foreground">Vendor actions</h2>
             <div className="mt-4 space-y-3">
@@ -158,7 +154,7 @@ export default function VendorOrderDetailPage() {
                   </p>
                   <Button
                     onClick={handleApprove}
-                    className="w-full bg-emerald-600 text-white hover:bg-emerald-500"
+                    className="w-full bg-primary text-white hover:bg-primary/90"
                   >
                     <CheckIcon className="h-4 w-4" />
                     Approve & queue for printing
@@ -212,10 +208,10 @@ export default function VendorOrderDetailPage() {
 
               {order.status === "approved" && (
                 <>
-                  <div className="flex items-center gap-2 rounded-xl bg-sky-100 px-3.5 py-3 text-sm text-sky-800">
+                  <div className="flex items-center gap-2 rounded-xl bg-[#E7F6FC] px-3.5 py-3 text-sm text-[#0A5570]">
                     <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-500" />
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00A6D6] opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00A6D6]" />
                     </span>
                     Queued for the Print Agent – waiting to pick up the job
                   </div>
@@ -231,16 +227,16 @@ export default function VendorOrderDetailPage() {
 
               {order.status === "printing" && (
                 <>
-                  <div className="flex items-center gap-2 rounded-xl bg-violet-100 px-3.5 py-3 text-sm text-violet-700">
+                  <div className="flex items-center gap-2 rounded-xl bg-[#14151A] px-3.5 py-3 text-sm text-[#F6F6F2]">
                     <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-500" />
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00A6D6] opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00A6D6]" />
                     </span>
                     Print Agent is printing on {state.vendors.find((v) => v.id === state.activeVendorId)?.printerName ?? "the connected printer"}
                   </div>
                   <Button
                     onClick={() => completeOrder(order.id)}
-                    className="w-full bg-emerald-600 text-white hover:bg-emerald-500"
+                    className="w-full bg-primary text-white hover:bg-primary/90"
                   >
                     <CheckIcon className="h-4 w-4" />
                     Mark as completed
@@ -293,7 +289,7 @@ export default function VendorOrderDetailPage() {
               )}
 
               {order.status === "completed" && (
-                <div className="rounded-xl bg-emerald-100 px-3.5 py-3 text-sm text-emerald-800">
+                <div className="rounded-xl bg-[#E7F6FC] px-3.5 py-3 text-sm text-[#0A5570]">
                   This job has been printed successfully and is ready for pickup.
                 </div>
               )}
@@ -308,8 +304,6 @@ export default function VendorOrderDetailPage() {
 
           <Card
             className="p-5 sm:p-6"
-            sticker="/stickers/hourglass.png"
-            stickerClassName="top-4 right-4 w-12 opacity-80"
           >
             <h2 className="text-sm font-semibold text-foreground">Order timeline</h2>
             <div className="mt-4">

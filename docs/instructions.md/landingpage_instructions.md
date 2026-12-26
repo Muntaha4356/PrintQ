@@ -1,31 +1,35 @@
-Below ae the instructions for the landing page and their differet section
+# Theme of the website:
+We have planned to update the theme of the website to make the color scheme :
+Paper White #F6F6F2
+Pure White #FFFFFF
+Ink Black #14151A
+Cyan #00A6D6
+Desert Yellow #F2B84B
 
+use "docs\instructions.md\theme.png" only to get an dea what color to assign to which ui component but DO NOT change the website built through the prototype. keep the other stickers and images in the same old way as they are attached... just change th color of the website only
 
-## Hero page
-The reference for the hero page is inside "/LandingPage/hero-ref.png" 
-Copy it exactly for only the first section
-Use the image "herosection-image.png"
-Add the exact gradient as put in the image 
+# landing page
+color theme:
+Paper White #F6F6F2
+Pure White #FFFFFF
+Ink Black #14151A
+Cyan #00A6D6
+Desert Yellow #F2B84B
 
-
-## Section showing steps (next to hero section)
-(Remove these crd demo
-2 Students in demo
-6 Orders in the demo
-2 Awaiting approval
-1 Completed prints)
-
-next merge these 2 sections into 1 section ( section1: Everything in one place
-Built for students, trusted by the print shop
-From upload to pickup, every part of the journey is covered – for both sides of the counter.
-secion 2: 4 steps)
-merge them in to 1 section in which there re 5 card and card have mages dedicated for each step accordingly take the images from "/LandingPage".. and make card visibly look good and of normal size ... in landing page use the image (1.png , 2.png, 3.png, 4.ng and 5.png) accordingly foreach step and add some detail in the card about the step.
-this sections only contain these steps 
-
-
-## Last three sections
-The reference for the last three section is given in "/LandingPage" named as last-three-section-ref take it reference fro last 3 sections .. Note the background of last 3 sections under the cards should be same as the landing page prvious continued background.. and for the images for these section are as following
-(1-for students , 2-printer-shop , 3-middle-section , 4-footer) use them accordingly .. One important thing spread the in width wise dont satuate cards .. ard should be wide and not saturated .. also footer should be spread on width wise upto edges 
+use "docs\instructions.md\theme.png" image as reference 
+Each section's size should be  cover screen display 
+use the exact "docs\instructions.md\theme.png" font 
+ Hero section ue this image on right side 'herosection-image' in the asset folder
+ Next secion workflow section: Just like reference image the entie 2nd section sholud be black and in this section use these 5 gif (use the extention as gif) (upload-1.gif, Customize-2.gif, order hitory-3.gif, progress-3.gif , Collect Notification-5.gif  )accordingly  in medium size and NOTE; Transition and toggle btw these gif in this section Animate through toggle (like  gif persist for 2 sec te change next and in a loop and the loop should not stop ).. Write one 1 sentence for each image according to it .. the gif automatic toggling should epalced in the center of the section and the text for t  under it.
 
 
 
+# addin new 4th section
+add a new section jsut lie the this image "image.png" in asset folder... wih this gif "jazcash.gif" in aseet folder to be placed on right side 
+
+# 5th section 
+just maintain the new theme anad replace the left image with this image on left 
+
+# footer 
+just change the footer's bg color to black lie the 2nd section bg color 
+and maintiain the theme 

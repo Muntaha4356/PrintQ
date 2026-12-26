@@ -114,13 +114,6 @@ export function OrderHistoryView({ role }: { role: Role }) {
 
       {visible.length === 0 ? (
         <div className="relative rounded-2xl border border-dashed border-border bg-card p-10 text-center shadow-card">
-          <img
-            src={isStudent ? "/stickers/paper-stack.png" : "/stickers/checklist.png"}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="pointer-events-none absolute bottom-3 right-3 w-20 select-none opacity-70"
-          />
           <p className="text-sm font-medium text-foreground">
             {scoped.length === 0 ? "No orders yet" : "No orders match your filters"}
           </p>
@@ -139,7 +132,7 @@ export function OrderHistoryView({ role }: { role: Role }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {visible.map((order, index) => {
+          {visible.map((order) => {
             const student = isStudent
               ? null
               : state.students.find((s) => s.id === order.studentId);
@@ -149,13 +142,6 @@ export function OrderHistoryView({ role }: { role: Role }) {
                 href={`${base}/orders/${order.id}`}
                 className="relative flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 hover:shadow-gold sm:flex-row sm:items-center sm:justify-between sm:p-5"
               >
-                <img
-                  src={["/stickers/hourglass.png", "/stickers/envelope.png", "/stickers/open-book.png"][index % 3]}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  className="pointer-events-none absolute bottom-1 right-1 z-0 w-12 select-none opacity-60"
-                />
                 <div className="relative z-10 flex min-w-0 items-start gap-3">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-secondary to-accent/70 text-primary shadow-xs ring-1 ring-inset ring-border">
                     <FileIcon className="h-5 w-5" />

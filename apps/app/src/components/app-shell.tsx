@@ -79,7 +79,7 @@ function SidebarContent({
       onClick={onToggleCollapse}
       aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-      className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-primary/25 bg-gradient-to-br from-secondary/80 to-accent/50 text-primary shadow-xs transition hover:border-primary/45 hover:from-secondary hover:to-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-primary shadow-xs transition hover:border-primary/40 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <ChevronRightIcon
         className={`h-4 w-4 transition-transform duration-300 ${
@@ -102,11 +102,13 @@ function SidebarContent({
       >
         <Link href={homePath} onClick={onNavigate} className="flex items-center gap-2.5">
           {collapsed ? (
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-gold">
-              <LogoIcon className="h-5 w-5" />
+            <span className="font-serif text-2xl font-semibold leading-none text-sidebar-foreground">
+              Q
             </span>
           ) : (
-            <img src="/images/logo.png" alt="PrintQ" className="h-12 w-auto select-none" />
+            <span className="font-serif text-[1.65rem] font-semibold leading-none tracking-tight text-sidebar-foreground">
+              PrintQ
+            </span>
           )}
         </Link>
         {!collapsed && allowCollapse && collapseButton}
@@ -118,7 +120,7 @@ function SidebarContent({
 
       {!collapsed && (
         <div className="px-5">
-          <span className="inline-flex items-center rounded-full border border-primary/20 bg-secondary/70 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+          <span className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
             {isStudent ? "Student portal" : "Vendor console"}
           </span>
         </div>
@@ -163,7 +165,7 @@ function SidebarContent({
                 collapsed ? "justify-center px-0 py-1.5" : "gap-3 px-2.5 py-2"
               } ${
                 active
-                  ? "bg-gradient-to-r from-primary to-[oklch(0.45_0.08_48)] text-primary-foreground shadow-gold"
+                  ? "bg-primary text-primary-foreground shadow-[0_8px_24px_-12px_rgba(0,166,214,0.85)]"
                   : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               }`}
             >
@@ -173,7 +175,7 @@ function SidebarContent({
                 } ${
                   active
                     ? "bg-card/95 shadow-xs ring-1 ring-white/25"
-                    : "bg-secondary/45 ring-1 ring-border/60 group-hover:bg-secondary/75"
+                    : "bg-white/10 ring-1 ring-white/10 group-hover:bg-white/15"
                 }`}
               >
                 <img
@@ -302,7 +304,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MenuIcon className="h-4 w-4" />
         </button>
         <Link href={homePath} className="flex items-center gap-2">
-          <img src="/images/logo.png" alt="PrintQ" className="h-9 w-auto select-none" />
+          <span className="font-serif text-xl font-semibold tracking-tight text-foreground">PrintQ</span>
         </Link>
         <button
           type="button"

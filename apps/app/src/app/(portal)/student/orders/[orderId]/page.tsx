@@ -68,13 +68,13 @@ export default function StudentOrderDetailPage() {
       </Link>
 
       {justPaid && (
-        <div className="flex items-start gap-3 rounded-2xl border border-emerald-300/70 bg-emerald-50 p-4">
-          <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#00A6D6]/30 bg-[#E7F6FC] p-4">
+          <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#00A6D6] text-white">
             <CheckIcon className="h-3.5 w-3.5" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-emerald-900">Payment successful</p>
-            <p className="mt-0.5 text-sm text-emerald-800">
+            <p className="text-sm font-semibold text-[#0A5570]">Payment successful</p>
+            <p className="mt-0.5 text-sm text-[#0A5570]">
               Your order is now with {vendor.shopName} for approval. You can track its status here.
             </p>
           </div>
@@ -117,8 +117,6 @@ export default function StudentOrderDetailPage() {
         <div className="space-y-5">
           <Card
             className="p-5 sm:p-6"
-            sticker="/stickers/open-book.png"
-            stickerClassName="top-4 right-4 w-14 opacity-70"
           >
             <h2 className="text-sm font-semibold text-foreground">Document & print settings</h2>
             <div className="mt-4 flex items-start gap-3">
@@ -150,8 +148,6 @@ export default function StudentOrderDetailPage() {
 
           <Card
             className="p-5 sm:p-6"
-            sticker="/stickers/magic-wand.png"
-            stickerClassName="top-4 right-4 w-12 opacity-70"
           >
             <h2 className="text-sm font-semibold text-foreground">Payment</h2>
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
@@ -168,8 +164,6 @@ export default function StudentOrderDetailPage() {
 
         <Card
           className="h-fit p-5 sm:p-6"
-          sticker="/stickers/hourglass.png"
-          stickerClassName="top-4 right-4 w-12 opacity-80"
         >
           <h2 className="text-sm font-semibold text-foreground">Order timeline</h2>
           <div className="mt-4">

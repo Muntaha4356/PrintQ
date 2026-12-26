@@ -42,7 +42,7 @@ function StepIndicator({ step }: { step: number }) {
             <span
               className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
                 done
-                  ? "bg-emerald-500 text-white"
+                  ? "bg-[#14151A] text-white"
                   : active
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground"
@@ -195,8 +195,6 @@ export default function NewOrderPage() {
 
       <Card
         className="p-5 sm:p-6"
-        sticker="/stickers/checklist.png"
-        stickerClassName="right-4 top-2 w-12 opacity-80"
       >
         <StepIndicator step={step} />
       </Card>
@@ -204,8 +202,6 @@ export default function NewOrderPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <Card
           className="p-5 sm:p-6"
-          sticker="/stickers/paper-plane.png"
-          stickerClassName="bottom-3 right-3 w-16 opacity-55"
         >
           {step === 1 && (
             <div className="space-y-5">
@@ -516,8 +512,6 @@ export default function NewOrderPage() {
 
         <Card
           className="h-fit p-5 lg:sticky lg:top-24"
-          sticker="/stickers/envelope.png"
-          stickerClassName="top-3 right-3 w-14 opacity-70"
         >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Live price

@@ -29,7 +29,7 @@ export function UserAvatar({
   return (
     <span
       className={cn(
-        "relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-primary via-[oklch(0.46_0.085_48)] to-[oklch(0.34_0.06_45)] shadow-gold ring-2 ring-card",
+        "relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#14151A] via-[#0A6F8E] to-primary shadow-gold ring-2 ring-card",
         SIZES[size],
         className,
       )}

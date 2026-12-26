@@ -80,11 +80,14 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthPageShell>
+    <AuthPageShell
+      imageSrc="/images/section5.png"
+      imageAlt="PrintQ dashboard showing the upload document screen"
+    >
       <div className="flex items-center gap-3">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Welcome back</p>
         <span className="h-px w-10 bg-primary/30" />
-        <Sparkle className="h-3 w-3 text-amber-400" />
+        <Sparkle className="h-3 w-3 text-[#F2B84B]" />
       </div>
 
       <h1 className="mt-3 font-serif text-3xl font-bold tracking-tight text-foreground sm:text-[2.55rem] sm:leading-[1.08]">

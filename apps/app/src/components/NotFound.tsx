@@ -15,8 +15,6 @@ export function NotFound({
   return (
     <Card
       className="mx-auto max-w-md p-8 text-center"
-      sticker="/stickers/paper-plane.png"
-      stickerClassName="top-4 right-4 w-16 opacity-70"
     >
       <p className="text-lg font-semibold tracking-tight text-foreground">Not found</p>
       <p className="mt-1 text-sm text-muted-foreground">{message}</p>

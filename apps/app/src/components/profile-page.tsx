@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { CheckIcon } from "./icons";
-import { SparkleField } from "./sparkle-field";
 import { UserAvatar } from "./user-avatar";
 import { BOY_AVATARS, GIRL_AVATARS, defaultAvatarFor } from "@/lib/avatars";
 import { Button } from "./ui/button";
@@ -14,9 +13,9 @@ import type { Role } from "@/lib/types";
 
 const LABEL = "block text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 
-function StatCard({ label, value, sticker }: { label: string; value: string; sticker: string }) {
+function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <Card className="p-4" sticker={sticker} stickerClassName="bottom-2 right-2 w-12 opacity-75">
+    <Card className="p-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
     </Card>
@@ -125,32 +124,7 @@ export function ProfilePage({ role }: { role: Role }) {
       <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div className="h-fit space-y-5">
           <Card className="relative overflow-hidden p-0">
-            <div className="relative h-28 overflow-hidden bg-gradient-to-br from-primary via-[oklch(0.46_0.085_48)] to-secondary/80">
-              <SparkleField className="opacity-90" />
-              <img
-                src="/stickers/botanical-sprig.png"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-5 -top-5 w-28 rotate-6 select-none opacity-80 saturate-[0.85]"
-              />
-              <img
-                src="/stickers/fairy.png"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute right-5 top-3 w-14 select-none opacity-95 drop-shadow-md"
-              />
-              <img
-                src="/stickers/fairy-wings.png"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute left-16 bottom-1 w-12 select-none opacity-75 saturate-[0.85]"
-              />
-              <img
-                src="/stickers/pixie-dust-bottle.png"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute right-24 top-2 w-8 select-none opacity-70"
-              />
+            <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#14151A] via-[#0A6F8E] to-primary">
             </div>
             <div className="px-5 pb-6 text-center">
               <div className="relative z-30 -mt-11 flex justify-center">
@@ -174,21 +148,17 @@ export function ProfilePage({ role }: { role: Role }) {
             <StatCard
               label={isStudent ? "Orders placed" : "Orders handled"}
               value={String(orders.length)}
-              sticker="/stickers/checklist.png"
             />
-            <StatCard label="Completed" value={String(completed)} sticker="/stickers/coffee.png" />
+            <StatCard label="Completed" value={String(completed)} />
             <StatCard
               label={isStudent ? "Total spent" : "Order value"}
               value={formatPKR(totalValue)}
-              sticker="/stickers/envelope.png"
             />
           </div>
         </div>
 
         <Card
           className="p-5 sm:p-6"
-          sticker={isStudent ? "/stickers/laptop.png" : "/stickers/printer.png"}
-          stickerClassName="bottom-3 right-3 w-16 opacity-55"
         >
           <form onSubmit={handleSubmit}>
             <div className="flex items-center justify-between gap-3">
@@ -196,7 +166,7 @@ export function ProfilePage({ role }: { role: Role }) {
                 {isStudent ? "Personal details" : "Shop details"}
               </h2>
               {saved && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
                   <CheckIcon className="h-3.5 w-3.5" />
                   Profile updated
                 </span>
@@ -330,8 +300,6 @@ export function ProfilePage({ role }: { role: Role }) {
       {/* Avatar picker — preset avatars only (girls and boys separated) */}
       <Card
         className="p-5 sm:p-6"
-        sticker="/stickers/magic-wand.png"
-        stickerClassName="top-4 right-4 w-12 opacity-55"
       >
         <div>
           <h2 className="text-sm font-semibold text-foreground">Choose your avatar</h2>

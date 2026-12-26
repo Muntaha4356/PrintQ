@@ -3,106 +3,110 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Golden Fairy theme for PrintQ (frontend).
- * Based on the Caffeine shadcn/tweakcn token set, tuned to the Golden Fairy reference:
- * docs/assets/Golden Fairy Student Dashboard.png (see styles_instruction.md).
- * Warm peach/cream surfaces, deep brown primary, golden accents and glow.
+ * PrintQ theme palette (docs/instructions.md/landingpage_instructions.md):
+ *   Paper White  #F6F6F2   (page background)
+ *   Pure White   #FFFFFF   (cards / surfaces)
+ *   Ink Black    #14151A   (text / dark surfaces)
+ *   Cyan         #00A6D6   (primary actions, links, accents)
+ *   Desert Yellow #F2B84B  (secondary accent / highlights)
+ *
+ * Only colors are themed here; stickers/images and layout stay unchanged.
  */
 :root {
   --radius: 0.5rem;
 
-  --background: oklch(0.955 0.035 78);
-  --foreground: oklch(0.29 0.05 45);
-  --card: oklch(0.988 0.012 84);
-  --card-foreground: oklch(0.29 0.05 45);
-  --popover: oklch(0.988 0.012 84);
-  --popover-foreground: oklch(0.29 0.05 45);
-  --primary: oklch(0.405 0.075 48);
-  --primary-foreground: oklch(0.98 0.015 85);
-  --secondary: oklch(0.9 0.075 82);
-  --secondary-foreground: oklch(0.36 0.06 48);
-  --muted: oklch(0.93 0.03 80);
-  --muted-foreground: oklch(0.52 0.045 55);
-  --accent: oklch(0.86 0.105 82);
-  --accent-foreground: oklch(0.32 0.055 45);
-  --destructive: oklch(0.6 0.19 27);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.89 0.035 78);
-  --input: oklch(0.89 0.035 78);
-  --ring: oklch(0.62 0.11 72);
+  --background: #f6f6f2;
+  --foreground: #14151a;
+  --card: #ffffff;
+  --card-foreground: #14151a;
+  --popover: #ffffff;
+  --popover-foreground: #14151a;
+  --primary: #00a6d6;
+  --primary-foreground: #ffffff;
+  --secondary: #e7f6fc;
+  --secondary-foreground: #0a5570;
+  --muted: #ecedea;
+  --muted-foreground: #5c5f69;
+  --accent: #fbf0d2;
+  --accent-foreground: #14151a;
+  --destructive: #d64545;
+  --destructive-foreground: #ffffff;
+  --border: #dee0da;
+  --input: #dee0da;
+  --ring: #00a6d6;
 
-  --chart-1: oklch(0.405 0.075 48);
-  --chart-2: oklch(0.8 0.135 82);
-  --chart-3: oklch(0.88 0.06 80);
-  --chart-4: oklch(0.7 0.1 70);
-  --chart-5: oklch(0.55 0.06 60);
+  --chart-1: #00a6d6;
+  --chart-2: #f2b84b;
+  --chart-3: #14151a;
+  --chart-4: #6dd0ea;
+  --chart-5: #8a8d96;
 
-  --gold: oklch(0.8 0.135 82);
-  --gold-deep: oklch(0.68 0.125 70);
+  --gold: #f2b84b;
+  --gold-deep: #d9a139;
 
-  --sidebar: oklch(0.96 0.032 80);
-  --sidebar-foreground: oklch(0.29 0.05 45);
-  --sidebar-primary: oklch(0.405 0.075 48);
-  --sidebar-primary-foreground: oklch(0.98 0.015 85);
-  --sidebar-accent: oklch(0.92 0.05 80);
-  --sidebar-accent-foreground: oklch(0.32 0.055 45);
-  --sidebar-border: oklch(0.89 0.035 78);
-  --sidebar-ring: oklch(0.62 0.11 72);
+  --sidebar: #14151a;
+  --sidebar-foreground: #f6f6f2;
+  --sidebar-primary: #00a6d6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
+  --sidebar-accent-foreground: #f6f6f2;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #00a6d6;
 
   --tracking-normal: 0em;
-  --glow-1: oklch(0.86 0.11 82 / 0.55);
-  --glow-2: oklch(0.83 0.09 70 / 0.4);
-  --bg-top: oklch(0.968 0.03 84);
-  --bg-bottom: oklch(0.935 0.042 78);
-  --wood-1: oklch(0.73 0.075 65);
-  --wood-2: oklch(0.62 0.075 60);
+  --glow-1: rgba(0, 166, 214, 0.16);
+  --glow-2: rgba(242, 184, 75, 0.18);
+  --bg-top: #ffffff;
+  --bg-bottom: #f6f6f2;
+  --wood-1: #23252c;
+  --wood-2: #14151a;
 }
 
 .dark {
-  --background: oklch(0.2 0.025 55);
-  --foreground: oklch(0.94 0.02 85);
-  --card: oklch(0.24 0.022 55);
-  --card-foreground: oklch(0.94 0.02 85);
-  --popover: oklch(0.24 0.022 55);
-  --popover-foreground: oklch(0.94 0.02 85);
-  --primary: oklch(0.8 0.11 80);
-  --primary-foreground: oklch(0.24 0.04 50);
-  --secondary: oklch(0.32 0.03 60);
-  --secondary-foreground: oklch(0.92 0.03 82);
-  --muted: oklch(0.28 0.02 55);
-  --muted-foreground: oklch(0.75 0.03 78);
-  --accent: oklch(0.36 0.04 65);
-  --accent-foreground: oklch(0.94 0.02 85);
-  --destructive: oklch(0.62 0.19 27);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.35 0.025 60);
-  --input: oklch(0.38 0.025 60);
-  --ring: oklch(0.8 0.11 80);
+  --background: #14151a;
+  --foreground: #f6f6f2;
+  --card: #1d1f26;
+  --card-foreground: #f6f6f2;
+  --popover: #1d1f26;
+  --popover-foreground: #f6f6f2;
+  --primary: #00a6d6;
+  --primary-foreground: #ffffff;
+  --secondary: #1c2f3a;
+  --secondary-foreground: #c9ecf7;
+  --muted: #23262f;
+  --muted-foreground: #a7aab5;
+  --accent: #2a2d37;
+  --accent-foreground: #f6f6f2;
+  --destructive: #e05a5a;
+  --destructive-foreground: #ffffff;
+  --border: #2d303a;
+  --input: #343844;
+  --ring: #00a6d6;
 
-  --chart-1: oklch(0.8 0.11 80);
-  --chart-2: oklch(0.62 0.08 65);
-  --chart-3: oklch(0.36 0.04 65);
-  --chart-4: oklch(0.52 0.06 72);
-  --chart-5: oklch(0.7 0.09 78);
+  --chart-1: #00a6d6;
+  --chart-2: #f2b84b;
+  --chart-3: #f6f6f2;
+  --chart-4: #6dd0ea;
+  --chart-5: #8a8d96;
 
-  --gold: oklch(0.82 0.12 82);
-  --gold-deep: oklch(0.7 0.11 72);
+  --gold: #f2b84b;
+  --gold-deep: #d9a139;
 
-  --sidebar: oklch(0.22 0.022 55);
-  --sidebar-foreground: oklch(0.94 0.02 85);
-  --sidebar-primary: oklch(0.8 0.11 80);
-  --sidebar-primary-foreground: oklch(0.24 0.04 50);
-  --sidebar-accent: oklch(0.3 0.025 58);
-  --sidebar-accent-foreground: oklch(0.94 0.02 85);
-  --sidebar-border: oklch(0.34 0.025 60);
-  --sidebar-ring: oklch(0.8 0.11 80);
+  --sidebar: #101116;
+  --sidebar-foreground: #f6f6f2;
+  --sidebar-primary: #00a6d6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1e2028;
+  --sidebar-accent-foreground: #f6f6f2;
+  --sidebar-border: #2a2d36;
+  --sidebar-ring: #00a6d6;
 
-  --glow-1: oklch(0.55 0.09 80 / 0.25);
-  --glow-2: oklch(0.45 0.07 68 / 0.2);
-  --bg-top: oklch(0.22 0.022 55);
-  --bg-bottom: oklch(0.18 0.022 55);
-  --wood-1: oklch(0.42 0.05 60);
-  --wood-2: oklch(0.33 0.05 55);
+  --glow-1: rgba(0, 166, 214, 0.22);
+  --glow-2: rgba(242, 184, 75, 0.16);
+  --bg-top: #17181e;
+  --bg-bottom: #14151a;
+  --wood-1: #2a2d36;
+  --wood-2: #101116;
 }
 
 @theme inline {
@@ -141,9 +145,9 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-serif: var(--font-playfair), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;
 
@@ -160,8 +164,8 @@
   --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
   --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
-  --shadow-card: 0 16px 34px -24px oklch(0.46 0.08 48 / 0.5), 0 2px 6px -2px oklch(0.5 0.08 62 / 0.18);
-  --shadow-gold: 0 12px 30px -16px oklch(0.62 0.13 76 / 0.55);
+  --shadow-card: 0 16px 34px -24px rgba(20, 21, 26, 0.26), 0 2px 6px -2px rgba(20, 21, 26, 0.1);
+  --shadow-gold: 0 12px 30px -16px rgba(0, 166, 214, 0.42);
 }
 
 @layer base {
@@ -191,18 +195,20 @@
   }
 }
 
-/* Landing hero gradient — matches docs/assets/LandingPage/hero-page-ref.png */
+/* Landing page background gradient */
+.landing-page-gradient {
+  background:
+    radial-gradient(52% 34% at 100% 0%, rgba(0, 166, 214, 0.10) 0%, transparent 68%),
+    radial-gradient(48% 36% at 0% 100%, rgba(242, 184, 75, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, #f6f6f2 32%, #eef8fb 68%, #fbf3e3 100%);
+}
+
+/* Landing hero gradient */
 .hero-gradient {
   background:
-    radial-gradient(46% 62% at 78% 18%, oklch(0.92 0.065 82 / 0.6) 0%, transparent 64%),
-    radial-gradient(42% 58% at 100% 0%, oklch(0.972 0.035 86 / 0.9) 0%, transparent 72%),
-    linear-gradient(
-      108deg,
-      oklch(0.948 0.04 78) 0%,
-      oklch(0.963 0.032 81) 42%,
-      oklch(0.974 0.026 84) 72%,
-      oklch(0.958 0.036 79) 100%
-    );
+    radial-gradient(60% 80% at 82% 18%, rgba(0, 166, 214, 0.18) 0%, transparent 62%),
+    radial-gradient(48% 62% at 10% 85%, rgba(242, 184, 75, 0.22) 0%, transparent 68%),
+    linear-gradient(135deg, #ffffff 0%, #f1fbfe 45%, #fbf3df 100%);
 }
 
 .dark .hero-gradient {
@@ -238,13 +244,13 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Auth pages background (signup/signin reference) */
+/* Auth pages background (Paper White / Pure White with cyan + desert yellow glow) */
 .auth-bg {
-  background-color: oklch(0.965 0.028 82);
+  background-color: #f6f6f2;
   background-image:
-    radial-gradient(50% 42% at 12% 8%, oklch(0.94 0.05 80 / 0.55) 0%, transparent 68%),
-    radial-gradient(46% 42% at 92% 92%, oklch(0.92 0.06 78 / 0.45) 0%, transparent 70%),
-    linear-gradient(180deg, oklch(0.976 0.02 84) 0%, oklch(0.958 0.035 80) 100%);
+    radial-gradient(50% 42% at 12% 8%, rgba(0, 166, 214, 0.12) 0%, transparent 68%),
+    radial-gradient(46% 42% at 92% 92%, rgba(242, 184, 75, 0.16) 0%, transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, #f6f6f2 100%);
 }
 
 .dark .auth-bg {
@@ -324,7 +330,7 @@ html {
   transform: translateY(0);
 }
 
-/* Gentle floating animation for fairy stickers in the background */
+/* Gentle floating animation for background stickers */
 @keyframes fairy-float {
   0%,
   100% {
