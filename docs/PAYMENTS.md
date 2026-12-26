@@ -2,7 +2,12 @@
 
 ## Prototype (now)
 
-- Payment is **mocked** in the prototype: after reviewing the order, the student taps "Pay", sees a short processing state with fake EasyPaisa / JazzCash / Card options, and the order is created as `paid`.
+- Payment is **mocked** in the prototype: after reviewing the order, the student taps "Pay", sees a short processing state with fake EasyPaisa / JazzCash / Card options, a
+
+
+
+
+nd the order is created as `paid`.
 - No real network calls, no credentials, no fees. This keeps the demo free and offline.
 
 ## Future integration (planned, not required now)
