@@ -9,6 +9,7 @@ import path from "node:path";
 import { DocumentFormat, type Document, type Role } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { LocalStorageService } from "./storage/local-storage.service";
+import { PDFDocument } from "pdf-lib";
 
 export interface DocumentUser {
   sub: string;
@@ -39,9 +40,24 @@ export class DocumentsService {
     const format = EXTENSION_FORMATS[ext];
     if (!format) throw new BadRequestException("Only PDF, DOCX and PPTX files are supported");
 
-    const pages = Number.parseInt(String(pagesInput ?? ""), 10);
-    if (!Number.isInteger(pages) || pages < 1 || pages > 2000) {
-      throw new BadRequestException("pages must be an integer between 1 and 2000");
+    let pages: number;
+    if (pagesInput !== undefined && String(pagesInput).trim() !== "") {
+      pages = Number.parseInt(String(pagesInput), 10);
+      if (!Number.isInteger(pages) || pages < 1 || pages > 2000) {
+        throw new BadRequestException("pages must be an integer between 1 and 2000");
+      }
+    } else if (format === DocumentFormat.PDF) {
+      try {
+        const pdf = await PDFDocument.load(file.buffer, { updateMetadata: false });
+        pages = pdf.getPageCount();
+        if (!Number.isInteger(pages) || pages < 1) {
+          throw new Error("Invalid PDF page count");
+        }
+      } catch {
+        throw new BadRequestException("Could not read the PDF page count; supply pages explicitly");
+      }
+    } else {
+      throw new BadRequestException("A page count is required for DOCX and PPTX uploads");
     }
 
     const storageKey = `documents/${randomUUID()}.${ext}`;

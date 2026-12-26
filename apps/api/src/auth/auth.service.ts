@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -8,7 +9,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Prisma, Role } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { toPublicUser } from "../common/serializers";
-import { TokenService } from "./token.service";
+import { TokenService, type TokenPayload } from "./token.service";
 
 export interface RegisterBody {
   name?: string;
@@ -25,6 +26,7 @@ export interface RegisterBody {
 export interface LoginBody {
   email?: string;
   password?: string;
+  role?: string;
 }
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
@@ -98,6 +100,7 @@ export class AuthService {
   async login(body: LoginBody) {
     const email = body.email?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
+    const roleInput = body.role?.toUpperCase();
     if (!EMAIL_RE.test(email) || !password) {
       throw new BadRequestException("Email and password are required");
     }
@@ -105,6 +108,14 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user || !this.verifyPassword(password, user.passwordHash)) {
       throw new UnauthorizedException("Invalid email or password");
+    }
+    if (roleInput !== undefined) {
+      if (roleInput !== "STUDENT" && roleInput !== "VENDOR") {
+        throw new BadRequestException("Role must be student or vendor");
+      }
+      if (roleInput !== user.role) {
+        throw new ForbiddenException("The selected role does not match this account");
+      }
     }
 
     return {
@@ -117,5 +128,20 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException("Account not found");
     return toPublicUser(user);
+  }
+
+  async logout(payload: TokenPayload): Promise<void> {
+    if (!payload.jti) return;
+    await this.prisma.revokedToken.upsert({
+      where: { jti: payload.jti },
+      create: {
+        jti: payload.jti,
+        userId: payload.sub,
+        expiresAt: new Date(payload.exp * 1000),
+      },
+      update: {
+        expiresAt: new Date(payload.exp * 1000),
+      },
+    });
   }
 }

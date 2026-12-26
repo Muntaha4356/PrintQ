@@ -14,6 +14,7 @@ type OrderWithDocument = Prisma.OrderGetPayload<{ include: { document: true } }>
 
 interface AgentInfo {
   printer: string;
+  connectedAt: Date;
 }
 
 interface AgentMessage {
@@ -46,8 +47,9 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
     this.wss = new WebSocketServer({ server: httpServer, path: "/agent" });
     this.wss.on("connection", (socket) => this.handleConnection(socket));
+    const publicHost = process.env.PUBLIC_API_URL;
     this.logger.log(
-      `Print Agent WebSocket listening on ws://localhost:${process.env.PORT ?? 4000}/agent`,
+      `Print Agent WebSocket listening at /agent${publicHost ? ` (${publicHost.replace(/^http/, "ws")}/agent)` : ""}`,
     );
   }
 
@@ -107,7 +109,7 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
         return;
       }
       const printer = String(message.printer ?? "default").slice(0, 120);
-      this.clients.set(socket, { printer });
+      this.clients.set(socket, { printer, connectedAt: new Date() });
       this.send(socket, {
         type: "registered",
         printer,
@@ -149,6 +151,27 @@ export class AgentGateway implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Dispatch an approved order to the connected Print Agent (first open connection). */
+  async getStatus(): Promise<{
+    connected: boolean;
+    printer: string | null;
+    connectedAt: string | null;
+    pendingJobs: number;
+  }> {
+    const openClients = [...this.clients.entries()].filter(
+      ([socket]) => socket.readyState === WebSocket.OPEN,
+    );
+    const first = openClients[0]?.[1];
+    const pendingJobs = await this.prisma.order.count({
+      where: { status: OrderStatus.APPROVED },
+    });
+    return {
+      connected: openClients.length > 0,
+      printer: first?.printer ?? null,
+      connectedAt: first?.connectedAt.toISOString() ?? null,
+      pendingJobs,
+    };
+  }
+
   dispatchOrder(order: OrderWithDocument): void {
     const socket = [...this.clients.keys()].find((client) => client.readyState === WebSocket.OPEN);
     if (!socket) {

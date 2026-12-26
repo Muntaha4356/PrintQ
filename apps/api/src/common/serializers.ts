@@ -18,6 +18,7 @@ export function toPublicUser(user: User) {
     department: user.department,
     shopName: user.shopName,
     printerName: user.printerName,
+    avatar: user.avatar,
     createdAt: user.createdAt,
   };
 }
@@ -80,7 +81,7 @@ export function serializeOrder(order: OrderWithRelations) {
       status: event.status.toLowerCase(),
       at: event.createdAt,
       note: event.note,
-      by: event.actor,
+      by: event.actor.toLowerCase() as "student" | "vendor" | "agent" | "system",
     })),
   };
 }

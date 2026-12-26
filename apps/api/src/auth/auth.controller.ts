@@ -21,4 +21,11 @@ export class AuthController {
   me(@Req() request: AuthenticatedRequest) {
     return this.auth.me(request.user!.sub);
   }
+
+  @Post("logout")
+  @UseGuards(JwtAuthGuard)
+  async logout(@Req() request: AuthenticatedRequest) {
+    await this.auth.logout(request.user!);
+    return { revoked: true };
+  }
 }

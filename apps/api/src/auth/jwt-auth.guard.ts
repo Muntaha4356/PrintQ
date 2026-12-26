@@ -28,6 +28,12 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const payload = this.tokens.verify(value.slice(7).trim());
+    if (payload.jti) {
+      const revoked = await this.prisma.revokedToken.findUnique({
+        where: { jti: payload.jti },
+      });
+      if (revoked) throw new UnauthorizedException("Token has been revoked");
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: { id: true, role: true, email: true },

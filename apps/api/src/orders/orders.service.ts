@@ -112,7 +112,13 @@ export class OrdersService {
     });
   }
 
-  async findAll(user: OrderUser, status?: string) {
+  async findAll(
+    user: OrderUser,
+    status?: string,
+    q?: string,
+    pageInput?: string,
+    pageSizeInput?: string,
+  ) {
     const where: Prisma.OrderWhereInput = {};
     if (user.role === Role.STUDENT) where.studentId = user.sub;
     if (status) {
@@ -121,11 +127,78 @@ export class OrdersService {
         where.status = normalized as OrderStatus;
       }
     }
+    const search = q?.trim();
+    if (search) {
+      const textMatches: Prisma.OrderWhereInput[] = [
+        { code: { contains: search, mode: "insensitive" } },
+        { document: { fileName: { contains: search, mode: "insensitive" } } },
+      ];
+      if (user.role === Role.VENDOR) {
+        textMatches.push({ student: { name: { contains: search, mode: "insensitive" } } });
+      }
+      where.OR = textMatches;
+    }
+
+    const page = pageInput ? Number(pageInput) : 1;
+    const pageSize = pageSizeInput ? Number(pageSizeInput) : 20;
+    if (!Number.isInteger(page) || page < 1) {
+      throw new BadRequestException("page must be a positive integer");
+    }
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      throw new BadRequestException("pageSize must be an integer between 1 and 100");
+    }
     return this.prisma.order.findMany({
       where,
       include: ORDER_INCLUDE,
       orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     });
+  }
+
+  async summary(user: OrderUser) {
+    const where: Prisma.OrderWhereInput =
+      user.role === Role.STUDENT ? { studentId: user.sub } : {};
+
+    const groups = await this.prisma.order.groupBy({
+      by: ["status"],
+      where,
+      _count: { _all: true },
+      _sum: { total: true },
+    });
+
+    const counts = {
+      paid: 0,
+      approved: 0,
+      printing: 0,
+      completed: 0,
+      rejected: 0,
+      all: 0,
+    };
+    let orderValue = 0;
+    let totalSpent = 0;
+    for (const group of groups) {
+      const key = group.status.toLowerCase() as keyof typeof counts;
+      if (key !== "all") {
+        counts[key] = group._count._all;
+        counts.all += group._count._all;
+      }
+      const value = group._sum.total ?? 0;
+      orderValue += value;
+      if (group.status !== OrderStatus.REJECTED) totalSpent += value;
+    }
+
+    const activeOrders = counts.paid + counts.approved + counts.printing;
+    const completedOrders = counts.completed;
+
+    return {
+      counts,
+      activeOrders,
+      completedOrders,
+      totalOrders: counts.all,
+      totalSpent,
+      orderValue,
+    };
   }
 
   async findOne(id: string, user: OrderUser) {

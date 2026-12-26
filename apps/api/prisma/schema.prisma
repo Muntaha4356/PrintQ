@@ -37,10 +37,28 @@ model User {
   department   String?
   shopName     String?
   printerName  String?
+  avatar       String?
+  emailUpdates Boolean  @default(true)
+  statusAlerts Boolean  @default(true)
+  defaultColor Boolean  @default(false)
+  defaultSides String   @default("single")
+  defaultCopies Int     @default(1)
   createdAt    DateTime @default(now())
 
   orders    Order[]
   documents Document[]
+  revokedTokens RevokedToken[]
+}
+
+model RevokedToken {
+  jti       String   @id
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Document {

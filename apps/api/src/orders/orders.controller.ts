@@ -41,9 +41,20 @@ export class OrdersController {
   }
 
   @Get()
-  async list(@Req() request: AuthenticatedRequest, @Query("status") status?: string) {
-    const orders = await this.orders.findAll(request.user!, status);
+  async list(
+    @Req() request: AuthenticatedRequest,
+    @Query("status") status?: string,
+    @Query("q") q?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+  ) {
+    const orders = await this.orders.findAll(request.user!, status, q, page, pageSize);
     return orders.map(serializeOrder);
+  }
+
+  @Get("summary")
+  async summary(@Req() request: AuthenticatedRequest) {
+    return this.orders.summary(request.user!);
   }
 
   @Get(":id")

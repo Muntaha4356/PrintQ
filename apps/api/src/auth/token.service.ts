@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Role } from "@prisma/client";
 
 export interface TokenPayload {
@@ -7,6 +7,9 @@ export interface TokenPayload {
   role: Role;
   email: string;
   exp: number;
+  jti?: string;
+  purpose?: "preview";
+  documentId?: string;
 }
 
 @Injectable()
@@ -22,6 +25,7 @@ export class TokenService {
         role: user.role,
         email: user.email,
         exp: Math.floor(Date.now() / 1000) + this.ttlSeconds,
+        jti: randomUUID(),
       }),
     ).toString("base64url");
     const data = `${header}.${payload}`;
@@ -58,5 +62,31 @@ export class TokenService {
       throw new UnauthorizedException("Token has expired");
     }
     return decoded;
+  }
+
+  signDocumentPreview(user: { sub: string; role: Role; email: string }, documentId: string): string {
+    const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: user.sub,
+        role: user.role,
+        email: user.email,
+        exp: Math.floor(Date.now() / 1000) + 90,
+        jti: randomUUID(),
+        purpose: "preview",
+        documentId,
+      }),
+    ).toString("base64url");
+    const data = `${header}.${payload}`;
+    const signature = createHmac("sha256", this.secret).update(data).digest("base64url");
+    return `${data}.${signature}`;
+  }
+
+  verifyDocumentPreview(token: string, documentId: string): TokenPayload {
+    const payload = this.verify(token);
+    if (payload.purpose !== "preview" || payload.documentId !== documentId) {
+      throw new UnauthorizedException("Preview token is not valid for this document");
+    }
+    return payload;
   }
 }

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: printq-api
+    runtime: node
+    rootDir: apps/api
+    buildCommand: npm install --include=dev && npm run build
+    releaseCommand: npm run release
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AGENT_TOKEN
+        generateValue: true
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: PORT
+        value: 10000
