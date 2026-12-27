@@ -7,6 +7,11 @@ import {
 import { randomBytes } from "node:crypto";
 import { OrderStatus, Prisma, Role, type Order } from "@prisma/client";
 import { calculatePrice, type PricingInput } from "../common/pricing";
+import {
+  estimateDeliveryMinutes,
+  isDeliveryLocation,
+  type DeliveryLocationId,
+} from "../common/delivery";
 import { PrismaService } from "../prisma/prisma.service";
 
 export interface OrderUser {
@@ -20,6 +25,7 @@ export interface CreateOrderBody {
   sides?: string;
   copies?: number | string;
   paymentMethod?: string;
+  deliveryLocation?: string;
 }
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -78,6 +84,10 @@ export class OrdersService {
     if (!PAYMENT_METHODS.includes(method)) {
       throw new BadRequestException("paymentMethod must be easypaisa, jazzcash or card");
     }
+    const deliveryLocation = body.deliveryLocation?.trim();
+    if (deliveryLocation && !isDeliveryLocation(deliveryLocation)) {
+      throw new BadRequestException("deliveryLocation is not a supported delivery location");
+    }
     const methodLabel = PAYMENT_LABELS[method];
     const code = await this.nextOrderCode();
     const reference = `TXN-${method.slice(0, 2).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -93,6 +103,7 @@ export class OrdersService {
         copies,
         pages: document.pages,
         total: breakdown.total,
+        deliveryLocation: deliveryLocation || null,
         payment: {
           create: {
             method,
@@ -218,6 +229,43 @@ export class OrdersService {
     };
   }
 
+  async autoQueue(id: string) {
+    const order = await this.prisma.order.findUnique({ where: { id } });
+    if (!order) throw new NotFoundException("Order not found");
+    if (order.status !== OrderStatus.PAID) {
+      throw new BadRequestException("Only paid orders can be queued for printing");
+    }
+
+    const queueAhead = await this.prisma.order.count({
+      where: { status: { in: [OrderStatus.APPROVED, OrderStatus.PRINTING] } },
+    });
+    const estimatedMinutes =
+      order.deliveryLocation && isDeliveryLocation(order.deliveryLocation)
+        ? estimateDeliveryMinutes(
+            order.deliveryLocation as DeliveryLocationId,
+            order.pages,
+            order.copies,
+            queueAhead,
+          ).totalMinutes
+        : null;
+
+    return this.prisma.order.update({
+      where: { id },
+      data: {
+        status: OrderStatus.APPROVED,
+        estimatedMinutes,
+        events: {
+          create: {
+            status: OrderStatus.APPROVED,
+            actor: "SYSTEM",
+            note: "Payment received – automatically queued for the Print Agent",
+          },
+        },
+      },
+      include: ORDER_INCLUDE,
+    });
+  }
+
   async findOne(id: string, user: OrderUser) {
     const order = await this.prisma.order.findUnique({ where: { id }, include: ORDER_INCLUDE });
     if (!order) throw new NotFoundException("Order not found");
@@ -227,97 +275,4 @@ export class OrdersService {
     return order;
   }
 
-  async approve(id: string, user: OrderUser) {
-    if (user.role !== Role.VENDOR) throw new ForbiddenException("Only vendors can approve orders");
-    const order = await this.prisma.order.findUnique({ where: { id }, include: ORDER_INCLUDE });
-    if (!order) throw new NotFoundException("Order not found");
-    if (order.status !== OrderStatus.PAID) {
-      throw new BadRequestException("Only paid orders awaiting approval can be approved");
-    }
-
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        status: OrderStatus.APPROVED,
-        events: {
-          create: {
-            status: OrderStatus.APPROVED,
-            actor: "VENDOR",
-            note: "Approved by vendor – queued for the Print Agent",
-          },
-        },
-      },
-      include: ORDER_INCLUDE,
-    });
-  }
-
-  async reject(id: string, user: OrderUser, reasonInput?: string) {
-    if (user.role !== Role.VENDOR) throw new ForbiddenException("Only vendors can reject orders");
-    const order = await this.prisma.order.findUnique({ where: { id } });
-    if (!order) throw new NotFoundException("Order not found");
-    if (order.status !== OrderStatus.PAID) {
-      throw new BadRequestException("Only paid orders awaiting approval can be rejected");
-    }
-    const reason = reasonInput?.trim() || "Rejected by vendor";
-
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        status: OrderStatus.REJECTED,
-        rejectReason: reason,
-        events: {
-          create: {
-            status: OrderStatus.REJECTED,
-            actor: "VENDOR",
-            note: reason,
-          },
-        },
-      },
-      include: ORDER_INCLUDE,
-    });
-  }
-
-  async updateStatus(id: string, user: OrderUser, statusInput?: string, noteInput?: string) {
-    if (user.role !== Role.VENDOR) throw new ForbiddenException("Only vendors can update order status");
-    const status = statusInput?.toUpperCase() as OrderStatus | undefined;
-    if (!status || !Object.values(OrderStatus).includes(status)) {
-      throw new BadRequestException("status must be PRINTING, COMPLETED or REJECTED");
-    }
-    if (status !== OrderStatus.PRINTING && status !== OrderStatus.COMPLETED && status !== OrderStatus.REJECTED) {
-      throw new BadRequestException("Use approve/reject endpoints for PAID orders");
-    }
-
-    const order = await this.prisma.order.findUnique({ where: { id } });
-    if (!order) throw new NotFoundException("Order not found");
-
-    const allowed: Record<OrderStatus, OrderStatus[]> = {
-      [OrderStatus.PAID]: [],
-      [OrderStatus.APPROVED]: [OrderStatus.PRINTING, OrderStatus.REJECTED],
-      [OrderStatus.PRINTING]: [OrderStatus.COMPLETED, OrderStatus.REJECTED],
-      [OrderStatus.COMPLETED]: [],
-      [OrderStatus.REJECTED]: [],
-    };
-    if (!allowed[order.status].includes(status)) {
-      throw new BadRequestException(`Cannot change order from ${order.status} to ${status}`);
-    }
-
-    const note = noteInput?.trim() || `Status updated to ${status.toLowerCase()} by vendor`;
-    const rejectReason = status === OrderStatus.REJECTED ? note : order.rejectReason;
-
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        status,
-        rejectReason,
-        events: {
-          create: {
-            status,
-            actor: "VENDOR",
-            note,
-          },
-        },
-      },
-      include: ORDER_INCLUDE,
-    });
-  }
 }

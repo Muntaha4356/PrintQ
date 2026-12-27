@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   api,
   ApiError,
@@ -25,12 +25,15 @@ import {
   mergeStudents,
   normalizeRole,
 } from "./mappers";
+import { estimateDeliveryMinutes, saveOrderMeta, withStoredDeliveryMeta } from "./delivery";
 import type { PriceBreakdown } from "./pricing";
 import type {
+  AppNotification,
   AppState,
   CreateOrderInput,
   DocumentMeta,
   Order,
+  OrderStatus,
   PrintOptions,
   Role,
   Session,
@@ -77,6 +80,8 @@ interface StoreValue {
   vendor: Vendor;
   preferencesFor: (userId: string) => UserPreferences;
   agentStatus: ApiAgentStatus | null;
+  notifications: AppNotification[];
+  markNotificationsRead: () => void;
   login: (role: Role, email: string, password: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   registerStudent: (input: RegisterStudentInput) => Promise<RegisterStudentResult>;
@@ -84,13 +89,8 @@ interface StoreValue {
   updateStudentProfile: (patch: StudentProfilePatch) => Promise<void>;
   updateVendorProfile: (patch: VendorProfilePatch) => Promise<void>;
   updatePreferencesFor: (userId: string, patch: Partial<UserPreferences>) => Promise<void>;
-  uploadDocument: (file: File, pages: number) => Promise<DocumentMeta>;
+  uploadDocument: (file: File) => Promise<DocumentMeta>;
   createOrder: (input: CreateOrderInput) => Promise<Order>;
-  approveOrder: (orderId: string) => Promise<void>;
-  rejectOrder: (orderId: string, reason: string) => Promise<void>;
-  startPrinting: (orderId: string) => Promise<void>;
-  completeOrder: (orderId: string) => Promise<void>;
-  failPrinting: (orderId: string, reason: string) => Promise<void>;
   quotePrice: (options: Pick<PrintOptions, "color" | "sides" | "copies" | "pages">) => Promise<PriceBreakdown>;
 }
 
@@ -110,6 +110,13 @@ const EMPTY_VENDOR: Vendor = {
   initials: "PQ",
 };
 
+interface OrderSnapshot {
+  status: OrderStatus;
+  code: string;
+  fileName: string;
+  rejectReason?: string;
+}
+
 function createEmptyState(): AppState {
   return {
     students: [],
@@ -123,12 +130,120 @@ function createEmptyState(): AppState {
   };
 }
 
+function createSnapshot(orders: Order[]): Map<string, OrderSnapshot> {
+  const snapshot = new Map<string, OrderSnapshot>();
+  for (const order of orders) {
+    snapshot.set(order.id, {
+      status: order.status,
+      code: order.code,
+      fileName: order.document.fileName,
+      rejectReason: order.rejectReason,
+    });
+  }
+  return snapshot;
+}
+
+function newNotificationId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function studentNamesByOrder(rawOrders: ApiOrder[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const raw of rawOrders) {
+    if (raw.student?.name) names.set(raw.id, raw.student.name);
+  }
+  return names;
+}
+
+function detectNotifications(
+  role: Role,
+  previous: Map<string, OrderSnapshot>,
+  orders: Order[],
+  rawOrders: ApiOrder[],
+): AppNotification[] {
+  const items: AppNotification[] = [];
+  const names = studentNamesByOrder(rawOrders);
+  const createdAt = new Date().toISOString();
+
+  const make = (
+    title: string,
+    message: string,
+    tone: AppNotification["tone"],
+  ): AppNotification => ({
+    id: newNotificationId(),
+    title,
+    message,
+    createdAt,
+    tone,
+    read: false,
+  });
+
+  for (const order of orders) {
+    const before = previous.get(order.id);
+
+    if (role === "student") {
+      if (!before || before.status === order.status) continue;
+      if (order.status === "printing") {
+        items.push(
+          make("Printing started", `Order ${order.code} is now printing.`, "info"),
+        );
+      } else if (order.status === "completed") {
+        items.push(
+          make(
+            "Print job completed",
+            `Order ${order.code} (${order.document.fileName}) was printed successfully and is ready for pickup.`,
+            "success",
+          ),
+        );
+      } else if (order.status === "rejected") {
+        items.push(
+          make(
+            "Print job failed",
+            order.rejectReason
+              ? `Order ${order.code}: ${order.rejectReason}`
+              : `Order ${order.code} could not be printed. Your payment is recorded and the shop has been notified.`,
+            "error",
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (!before) {
+      const studentName = names.get(order.id);
+      items.push(
+        make(
+          "New paid order",
+          `Order ${order.code} · ${order.document.fileName}${studentName ? ` from ${studentName}` : ""} was paid and sent to the Print Agent.`,
+          "info",
+        ),
+      );
+    } else if (before.status !== order.status && order.status === "rejected") {
+      items.push(
+        make(
+          "Print job failed",
+          `Order ${order.code}: ${order.rejectReason ?? "The Print Agent reported an error."}`,
+          "error",
+        ),
+      );
+    }
+  }
+
+  return items;
+}
+
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(createEmptyState);
   const [hydrated, setHydrated] = useState(false);
   const [agentStatus, setAgentStatus] = useState<ApiAgentStatus | null>(null);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const orderSnapshotRef = useRef<Map<string, OrderSnapshot>>(new Map());
+  const pollingRef = useRef(false);
 
   const applySession = async (
     user: ApiUser,
@@ -148,8 +263,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       vendorPromise,
     ]);
 
-    const orders = ordersRaw.map(mapApiOrder);
+    const orders = ordersRaw.map(mapApiOrder).map(withStoredDeliveryMeta);
     const orderStudents = extractOrderStudents(ordersRaw);
+
+    orderSnapshotRef.current = createSnapshot(orders);
+    setNotifications([]);
 
     if (role === "student") {
       const student = mapApiUserToStudent(user);
@@ -216,6 +334,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setState(createEmptyState());
           setAgentStatus(null);
+          setNotifications([]);
+          orderSnapshotRef.current = new Map();
         }
       } finally {
         if (!cancelled) setHydrated(true);
@@ -238,78 +358,97 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     const poll = async () => {
+      if (pollingRef.current) return;
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      pollingRef.current = true;
 
       try {
-        const raw = await api.listOrders();
-        if (cancelled) return;
-        const orders = raw.map(mapApiOrder);
-        const orderStudents = extractOrderStudents(raw);
+        try {
+          const raw = await api.listOrders();
+          if (cancelled) return;
+          const orders = raw.map(mapApiOrder).map(withStoredDeliveryMeta);
+          const orderStudents = extractOrderStudents(raw);
 
-        setState((previous) => {
-          if (
-            !previous.session ||
-            previous.session.role !== role ||
-            previous.session.userId !== userId
-          ) {
-            return previous;
+          const newNotifications = detectNotifications(
+            role,
+            orderSnapshotRef.current,
+            orders,
+            raw,
+          );
+          orderSnapshotRef.current = createSnapshot(orders);
+          if (newNotifications.length > 0) {
+            setNotifications((previous) => [...newNotifications, ...previous].slice(0, 60));
           }
-          if (role === "student") {
-            const currentStudent = previous.students.find((s) => s.id === userId);
+
+          setState((previous) => {
+            if (
+              !previous.session ||
+              previous.session.role !== role ||
+              previous.session.userId !== userId
+            ) {
+              return previous;
+            }
+            if (role === "student") {
+              const currentStudent = previous.students.find((s) => s.id === userId);
+              return {
+                ...previous,
+                orders,
+                students: currentStudent
+                  ? mergeStudents([currentStudent], orderStudents)
+                  : orderStudents,
+              };
+            }
             return {
               ...previous,
               orders,
-              students: currentStudent
-                ? mergeStudents([currentStudent], orderStudents)
-                : orderStudents,
+              students: mergeStudents(previous.students, orderStudents),
+              activeStudentId: previous.activeStudentId || orderStudents[0]?.id || "",
             };
+          });
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) {
+            writeToken(null);
+            setState(createEmptyState());
+            setAgentStatus(null);
+            setNotifications([]);
+            orderSnapshotRef.current = new Map();
+            return;
           }
-          return {
-            ...previous,
-            orders,
-            students: mergeStudents(previous.students, orderStudents),
-            activeStudentId: previous.activeStudentId || orderStudents[0]?.id || "",
-          };
-        });
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          writeToken(null);
-          setState(createEmptyState());
-          setAgentStatus(null);
-          return;
+          // Background refresh failed – keep the last known data.
         }
-        // Background refresh failed – keep the last known data.
-      }
 
-      if (role === "student") {
-        try {
-          const profile = await api.getVendorProfile();
-          if (!cancelled && profile) {
-            const publicVendor = mapVendorProfile(profile);
-            setState((previous) =>
-              previous.session?.role === "student"
-                ? { ...previous, vendors: [publicVendor], activeVendorId: publicVendor.id }
-                : previous,
-            );
+        if (role === "student") {
+          try {
+            const profile = await api.getVendorProfile();
+            if (!cancelled && profile) {
+              const publicVendor = mapVendorProfile(profile);
+              setState((previous) =>
+                previous.session?.role === "student"
+                  ? { ...previous, vendors: [publicVendor], activeVendorId: publicVendor.id }
+                  : previous,
+              );
+            }
+          } catch {
+            // No vendor registered yet – keep the placeholder shop name.
           }
-        } catch {
-          // No vendor registered yet – keep the placeholder shop name.
         }
-      }
 
-      if (role === "vendor") {
-        try {
-          const status = await api.getAgentStatus();
-          if (!cancelled) setAgentStatus(status);
-        } catch {
-          if (!cancelled) setAgentStatus(null);
+        if (role === "vendor") {
+          try {
+            const status = await api.getAgentStatus();
+            if (!cancelled) setAgentStatus(status);
+          } catch {
+            if (!cancelled) setAgentStatus(null);
+          }
         }
+      } finally {
+        pollingRef.current = false;
       }
     };
 
     const timer = window.setInterval(() => {
       void poll();
-    }, 15000);
+    }, 5000);
 
     return () => {
       cancelled = true;
@@ -335,6 +474,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const preferencesFor = (userId: string): UserPreferences =>
     state.preferences[userId] ?? DEFAULT_PREFERENCES;
+
+  const markNotificationsRead = (): void => {
+    setNotifications((previous) =>
+      previous.some((item) => !item.read)
+        ? previous.map((item) => (item.read ? item : { ...item, read: true }))
+        : previous,
+    );
+  };
 
   const login = async (role: Role, email: string, password: string): Promise<LoginResult> => {
     try {
@@ -362,6 +509,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     writeToken(null);
     setState(createEmptyState());
     setAgentStatus(null);
+    setNotifications([]);
+    orderSnapshotRef.current = new Map();
     if (token) {
       try {
         await api.logout(token);
@@ -497,9 +646,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const uploadDocument = async (file: File, pages: number): Promise<DocumentMeta> => {
-    const raw = await api.uploadDocument(file, pages);
-    return mapApiDocument(raw, pages);
+  const uploadDocument = async (file: File): Promise<DocumentMeta> => {
+    // Never send a client-supplied page count: the server derives it from the PDF.
+    const raw = await api.uploadDocument(file);
+    return mapApiDocument(raw);
   };
 
   const createOrder = async (input: CreateOrderInput): Promise<Order> => {
@@ -509,9 +659,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sides: input.options.sides,
       copies: input.options.copies,
       paymentMethod: input.paymentMethod,
+      deliveryLocation: input.deliveryLocation,
     });
-    const order = mapApiOrder(raw);
+    let order = withStoredDeliveryMeta(mapApiOrder(raw));
     const orderStudents = extractOrderStudents([raw]);
+
+    if (input.deliveryLocation) {
+      if (!order.deliveryLocation) {
+        order = { ...order, deliveryLocation: input.deliveryLocation };
+      }
+      if (typeof order.estimatedMinutes !== "number") {
+        const queueAhead = state.orders.filter(
+          (existing) => existing.status === "approved" || existing.status === "printing",
+        ).length;
+        const estimate = estimateDeliveryMinutes(
+          order.deliveryLocation,
+          order.options.pages,
+          order.options.copies,
+          queueAhead,
+        );
+        if (estimate) {
+          order = { ...order, estimatedMinutes: estimate.totalMinutes };
+        }
+      }
+      if (order.estimatedMinutes !== undefined) {
+        saveOrderMeta(order.id, {
+          deliveryLocation: order.deliveryLocation ?? input.deliveryLocation,
+          estimatedMinutes: order.estimatedMinutes,
+        });
+      }
+    }
+
+    orderSnapshotRef.current.set(order.id, {
+      status: order.status,
+      code: order.code,
+      fileName: order.document.fileName,
+      rejectReason: order.rejectReason,
+    });
 
     setState((previous) => ({
       ...previous,
@@ -520,41 +704,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
 
     return order;
-  };
-
-  const applyOrderResponse = (raw: ApiOrder): void => {
-    const order = mapApiOrder(raw);
-    const orderStudents = extractOrderStudents([raw]);
-
-    setState((previous) => ({
-      ...previous,
-      orders: previous.orders.some((existing) => existing.id === order.id)
-        ? previous.orders.map((existing) => (existing.id === order.id ? order : existing))
-        : [order, ...previous.orders],
-      students: mergeStudents(previous.students, orderStudents),
-    }));
-  };
-
-  const approveOrder = async (orderId: string): Promise<void> => {
-    applyOrderResponse(await api.approveOrder(orderId));
-  };
-
-  const rejectOrder = async (orderId: string, reason: string): Promise<void> => {
-    applyOrderResponse(await api.rejectOrder(orderId, reason));
-  };
-
-  const startPrinting = async (orderId: string): Promise<void> => {
-    applyOrderResponse(await api.updateOrderStatus(orderId, "printing"));
-  };
-
-  const completeOrder = async (orderId: string): Promise<void> => {
-    applyOrderResponse(await api.updateOrderStatus(orderId, "completed"));
-  };
-
-  const failPrinting = async (orderId: string, reason: string): Promise<void> => {
-    applyOrderResponse(
-      await api.updateOrderStatus(orderId, "rejected", reason.trim() || "Unknown printer error"),
-    );
   };
 
   const quotePrice = async (
@@ -584,6 +733,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     vendor,
     preferencesFor,
     agentStatus,
+    notifications,
+    markNotificationsRead,
     login,
     logout,
     registerStudent,
@@ -593,11 +744,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updatePreferencesFor,
     uploadDocument,
     createOrder,
-    approveOrder,
-    rejectOrder,
-    startPrinting,
-    completeOrder,
-    failPrinting,
     quotePrice,
   };
 

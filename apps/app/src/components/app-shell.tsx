@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { defaultAvatarFor } from "@/lib/avatars";
 import { GoldenDecor } from "./golden-decor";
+import { NotificationBell } from "./notification-bell";
 import { ProfileModal } from "./profile-modal";
 import { UserAvatar } from "./user-avatar";
 import {
@@ -111,11 +112,19 @@ function SidebarContent({
             </span>
           )}
         </Link>
-        {!collapsed && allowCollapse && collapseButton}
+        {!collapsed && (
+          <div className="flex items-center gap-1.5">
+            <NotificationBell variant="sidebar" />
+            {allowCollapse && collapseButton}
+          </div>
+        )}
       </div>
 
       {collapsed && allowCollapse && (
-        <div className="flex justify-center pb-2">{collapseButton}</div>
+        <div className="flex items-center justify-center gap-1 pb-2">
+          {collapseButton}
+          <NotificationBell variant="sidebar" />
+        </div>
       )}
 
       {!collapsed && (
@@ -328,14 +337,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link href={homePath} className="flex items-center gap-2">
           <span className="font-serif text-xl font-semibold tracking-tight text-foreground">PrintQ</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setProfileOpen(true)}
-          aria-label="Edit profile"
-          className="rounded-full transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <UserAvatar src={avatar} alt="Your avatar" size="xs" initials={user.initials} />
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationBell />
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            aria-label="Edit profile"
+            className="rounded-full transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <UserAvatar src={avatar} alt="Your avatar" size="xs" initials={user.initials} />
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (

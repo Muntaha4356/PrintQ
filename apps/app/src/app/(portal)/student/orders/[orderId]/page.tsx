@@ -16,6 +16,7 @@ import {
   PAYMENT_LABELS,
   timeAgo,
 } from "@/lib/format";
+import { formatDeliveryEstimate, resolveOrderDelivery } from "@/lib/delivery";
 import { priceBreakdown } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 
@@ -56,6 +57,7 @@ export default function StudentOrderDetailPage() {
   }
 
   const breakdown = priceBreakdown(order.options);
+  const { location: deliveryLocationInfo, estimatedMinutes } = resolveOrderDelivery(order);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -75,7 +77,10 @@ export default function StudentOrderDetailPage() {
           <div>
             <p className="text-sm font-semibold text-[#0A5570]">Payment successful</p>
             <p className="mt-0.5 text-sm text-[#0A5570]">
-              Your order is now with {vendor.shopName} for approval. You can track its status here.
+              Your order is paid and has been sent to the Print Agent automatically.
+              {deliveryLocationInfo && estimatedMinutes
+                ? ` Estimated delivery to ${deliveryLocationInfo.name}: ${formatDeliveryEstimate(estimatedMinutes)}.`
+                : " You can track its status here."}
             </p>
           </div>
         </div>
@@ -143,7 +148,19 @@ export default function StudentOrderDetailPage() {
               <DetailItem label="Pages" value={String(order.options.pages)} />
               <DetailItem label="Rate per page" value={formatPKR(breakdown.ratePerPage)} />
               <DetailItem label="Print vendor" value={vendor.shopName} />
+              <DetailItem
+                label="Delivery location"
+                value={deliveryLocationInfo?.name ?? "Not specified"}
+              />
+              <DetailItem
+                label="Estimated delivery"
+                value={estimatedMinutes ? formatDeliveryEstimate(estimatedMinutes) : "—"}
+              />
             </dl>
+            <p className="mt-3 text-xs text-muted-foreground">
+              The estimate includes base delivery time, printing time for the selected pages and
+              copies, and the live Print Agent queue.
+            </p>
           </Card>
 
           <Card

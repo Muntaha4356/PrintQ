@@ -51,6 +51,8 @@ export function serializeOrder(order: OrderWithRelations) {
     studentId: order.studentId,
     status: order.status.toLowerCase(),
     rejectReason: order.rejectReason ?? undefined,
+    deliveryLocation: order.deliveryLocation ?? undefined,
+    estimatedMinutes: order.estimatedMinutes ?? undefined,
     total: order.total,
     options: {
       color: order.color,

@@ -14,7 +14,7 @@ type Filter = "all" | OrderStatus;
 
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All" },
-  { key: "paid", label: "Awaiting approval" },
+  { key: "paid", label: "Paid" },
   { key: "approved", label: "Queued" },
   { key: "printing", label: "Printing" },
   { key: "completed", label: "Completed" },

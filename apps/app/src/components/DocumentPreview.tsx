@@ -52,13 +52,24 @@ export function DocumentPreview({ document }: { document: DocumentMeta }) {
     }
 
     let cancelled = false;
+    let objectUrl: string | null = null;
     setUrl(null);
     setFailed(false);
 
     api
       .getPreviewToken(document.id)
-      .then(({ token }) => {
-        if (!cancelled) setUrl(documentPreviewUrl(document.id, token));
+      .then(async ({ token }) => {
+        const response = await fetch(documentPreviewUrl(document.id, token));
+        if (!response.ok) throw new Error("Preview request failed");
+        const blob = await response.blob();
+        // Force a PDF blob so the iframe renders inline even if the backend
+        // sends Content-Disposition: attachment (which browsers download).
+        const pdfBlob = blob.type.includes("pdf")
+          ? blob
+          : new Blob([await blob.arrayBuffer()], { type: "application/pdf" });
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(pdfBlob);
+        setUrl(objectUrl);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -66,6 +77,7 @@ export function DocumentPreview({ document }: { document: DocumentMeta }) {
 
     return () => {
       cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [document.id, document.format]);
 

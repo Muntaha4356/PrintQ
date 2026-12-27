@@ -87,6 +87,8 @@ model Order {
   pages        Int
   total        Int
   rejectReason String?
+  deliveryLocation String?
+  estimatedMinutes Int?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 

@@ -89,6 +89,8 @@ export interface Order {
   payment: PaymentInfo;
   history: StatusEvent[];
   rejectReason?: string;
+  deliveryLocation?: string;
+  estimatedMinutes?: number;
 }
 
 export interface AppState {
@@ -107,4 +109,14 @@ export interface CreateOrderInput {
   document: DocumentMeta;
   options: PrintOptions;
   paymentMethod: PaymentMethod;
+  deliveryLocation?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  tone: "info" | "success" | "error";
+  read: boolean;
 }

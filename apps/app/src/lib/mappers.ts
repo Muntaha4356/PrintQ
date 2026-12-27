@@ -190,6 +190,9 @@ export function mapApiOrder(order: ApiOrder): Order {
       by: normalizeActor(event.actor ?? event.by),
     })),
     rejectReason: order.rejectReason ?? undefined,
+    deliveryLocation: order.deliveryLocation ?? undefined,
+    estimatedMinutes:
+      typeof order.estimatedMinutes === "number" ? order.estimatedMinutes : undefined,
   };
 }
 

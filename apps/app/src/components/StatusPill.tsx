@@ -5,7 +5,7 @@ export const STATUS_META: Record<
   { label: string; pill: string; dot: string; ring: string }
 > = {
   paid: {
-    label: "Awaiting approval",
+    label: "Payment received",
     pill: "bg-[#FBF0D2] text-[#14151A] ring-[#F2B84B]/50",
     dot: "bg-[#F2B84B]",
     ring: "ring-[#F2B84B]",

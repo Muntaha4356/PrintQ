@@ -14,8 +14,14 @@ import {
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { formatFileSize, formatPKR } from "@/lib/format";
+import {
+  DELIVERY_LOCATIONS,
+  estimateDeliveryMinutes,
+  formatDeliveryEstimate,
+  getDeliveryLocation,
+  type DeliveryLocationId,
+} from "@/lib/delivery";
 import { priceBreakdown, RATES, type PriceBreakdown } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 import type { DocumentFormat, DocumentMeta, PaymentMethod, Sides } from "@/lib/types";
@@ -99,19 +105,19 @@ function OptionCard({
 }
 
 export default function NewOrderPage() {
-  const { activeStudent, preferencesFor, uploadDocument, createOrder, quotePrice } = useStore();
+  const { state, activeStudent, preferencesFor, uploadDocument, createOrder, quotePrice } = useStore();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const defaults = preferencesFor(activeStudent.id);
 
   const [step, setStep] = useState(1);
-  const [file, setFile] = useState<File | null>(null);
   const [doc, setDoc] = useState<DocumentMeta | null>(null);
-  const [pagesInput, setPagesInput] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [color, setColor] = useState(defaults.defaultColor);
   const [sides, setSides] = useState<Sides>(defaults.defaultSides);
   const [copies, setCopies] = useState(defaults.defaultCopies);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("easypaisa");
+  const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocationId | "">("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
@@ -119,13 +125,19 @@ export default function NewOrderPage() {
   const [serverQuote, setServerQuote] = useState<PriceBreakdown | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
 
-  const parsedPages = Number.parseInt(pagesInput, 10);
-  const validPages = Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : 0;
+  const validPages = doc?.pages ?? 0;
   const options = { color, sides, copies, pages: validPages };
   const breakdown = priceBreakdown(options);
   const displayBreakdown = serverQuote ?? breakdown;
+  const selectedDelivery = getDeliveryLocation(deliveryLocation);
+  const queueAhead = state.orders.filter(
+    (order) => order.status === "approved" || order.status === "printing",
+  ).length;
+  const deliveryEstimate = selectedDelivery
+    ? estimateDeliveryMinutes(selectedDelivery.id, validPages, copies, queueAhead)
+    : null;
 
-  const handleFile = (nextFile: File | undefined) => {
+  const handleFile = async (nextFile: File | undefined) => {
     if (!nextFile) return;
     const ext = nextFile.name.split(".").pop()?.toLowerCase() ?? "";
     const format: DocumentFormat | null =
@@ -138,21 +150,24 @@ export default function NewOrderPage() {
       setUploadError("File is larger than the 25 MB limit.");
       return;
     }
-    setFile(nextFile);
-    const meta: DocumentMeta = {
-      id: "",
-      fileName: nextFile.name,
-      format,
-      sizeKb: Math.max(1, Math.round(nextFile.size / 1024)),
-      pages: 0,
-      isSample: false,
-      uploadedAt: new Date().toISOString(),
-    };
-    setDoc(meta);
-    setPagesInput("");
+
+    setDoc(null);
     setUploadError(null);
     setPayError(null);
     setServerQuote(null);
+    setUploading(true);
+
+    try {
+      // The server reads the PDF page count itself — the client never supplies it.
+      const uploaded = await uploadDocument(nextFile);
+      setDoc(uploaded);
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "Could not upload the document. Please try again.",
+      );
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleReview = async () => {
@@ -172,17 +187,17 @@ export default function NewOrderPage() {
   };
 
   const handlePay = async () => {
-    if (!doc || !file || validPages < 1 || paying) return;
+    if (!doc || doc.pages < 1 || !deliveryLocation || paying) return;
     setPaying(true);
     setPayError(null);
 
     try {
-      const uploaded = await uploadDocument(file, validPages);
       const order = await createOrder({
         studentId: activeStudent.id,
-        document: uploaded,
+        document: doc,
         options,
         paymentMethod,
+        deliveryLocation,
       });
       try {
         window.sessionStorage.setItem("printq-just-paid", order.id);
@@ -228,8 +243,8 @@ export default function NewOrderPage() {
               <div>
                 <h2 className="text-base font-semibold text-foreground">Upload a document</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Choose a PDF, DOCX or PPTX file. It will be uploaded securely when you place the
-                  order.
+                  Choose a PDF, DOCX or PPTX file. The page count is read automatically from the
+                  file and cannot be edited.
                 </p>
               </div>
 
@@ -240,20 +255,29 @@ export default function NewOrderPage() {
                   accept=".pdf,.docx,.pptx"
                   className="hidden"
                   onChange={(e) => {
-                    handleFile(e.target.files?.[0]);
+                    void handleFile(e.target.files?.[0]);
                     e.target.value = "";
                   }}
                 />
                 <button
                   type="button"
+                  disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-card px-4 py-6 text-center transition hover:border-primary/50 hover:bg-secondary/30"
+                  className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-card px-4 py-6 text-center transition hover:border-primary/50 hover:bg-secondary/30 disabled:opacity-60"
                 >
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-secondary/70 text-primary">
-                    <UploadIcon className="h-5 w-5" />
+                    {uploading ? (
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                    ) : (
+                      <UploadIcon className="h-5 w-5" />
+                    )}
                   </span>
                   <span className="text-sm font-medium text-foreground">
-                    {file ? "Choose a different document" : "Upload a document"}
+                    {uploading
+                      ? "Reading document…"
+                      : doc
+                        ? "Choose a different document"
+                        : "Upload a document"}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     PDF, DOCX or PPTX · up to 25 MB
@@ -269,7 +293,8 @@ export default function NewOrderPage() {
                         <span className="truncate">{doc.fileName}</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {formatFileSize(doc.sizeKb)} · ready to upload
+                        {formatFileSize(doc.sizeKb)} · {doc.pages}{" "}
+                        {doc.pages === 1 ? "page" : "pages"} detected automatically
                       </p>
                     </div>
                     <CheckIcon className="h-4 w-4 shrink-0 text-primary" />
@@ -282,7 +307,7 @@ export default function NewOrderPage() {
               </div>
 
               <div className="flex justify-end">
-                <Button disabled={!doc || !file} onClick={() => setStep(2)}>
+                <Button disabled={!doc || uploading} onClick={() => setStep(2)}>
                   Continue
                 </Button>
               </div>
@@ -363,25 +388,12 @@ export default function NewOrderPage() {
                 </div>
 
                 <div>
-                  <label className={LABEL} htmlFor="pages">
-                    Pages in document
-                  </label>
-                  <Input
-                    id="pages"
-                    type="number"
-                    min={1}
-                    max={2000}
-                    inputMode="numeric"
-                    value={pagesInput}
-                    onChange={(e) => {
-                      setPagesInput(e.target.value);
-                      setServerQuote(null);
-                    }}
-                    placeholder="e.g. 8"
-                    className="mt-2"
-                  />
+                  <p className={LABEL}>Pages (auto-detected)</p>
+                  <div className="mt-2 flex h-10 items-center rounded-xl border border-border bg-secondary/40 px-3.5 text-sm font-semibold text-foreground">
+                    {doc?.pages ?? "—"}
+                  </div>
                   <p className="mt-1.5 text-xs text-muted-foreground">
-                    Enter the document&apos;s page count to calculate the price.
+                    Read from the file by the server — this cannot be edited.
                   </p>
                 </div>
               </div>
@@ -440,6 +452,40 @@ export default function NewOrderPage() {
               </dl>
 
               <div>
+                <p className={LABEL}>Delivery location</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Choose where the printed copies should be delivered. You must select one before
+                  paying.
+                </p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {DELIVERY_LOCATIONS.map((location) => (
+                    <OptionCard
+                      key={location.id}
+                      selected={deliveryLocation === location.id}
+                      onClick={() => setDeliveryLocation(location.id)}
+                      title={location.name}
+                      subtitle={`Base delivery ${location.baseMinutes} min + printing & queue time`}
+                      disabled={paying}
+                    />
+                  ))}
+                </div>
+                {deliveryEstimate && selectedDelivery ? (
+                  <div className="mt-3 rounded-xl border border-primary/30 bg-secondary/40 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      Estimated delivery: {formatDeliveryEstimate(deliveryEstimate.totalMinutes)}
+                    </span>{" "}
+                    — {deliveryEstimate.baseMinutes} min delivery +{" "}
+                    {deliveryEstimate.printingMinutes} min printing +{" "}
+                    {deliveryEstimate.queueMinutes} min queue wait to {selectedDelivery.name}.
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs font-medium text-destructive">
+                    Select a delivery location to continue.
+                  </p>
+                )}
+              </div>
+
+              <div>
                 <p className={LABEL}>Payment method</p>
                 <div className="mt-2 grid gap-3 sm:grid-cols-3">
                   {PAYMENT_METHODS.map((pm) => (
@@ -473,7 +519,7 @@ export default function NewOrderPage() {
                   Back
                 </Button>
                 <Button
-                  disabled={paying || validPages < 1}
+                  disabled={paying || !doc || doc.pages < 1 || !deliveryLocation}
                   onClick={() => {
                     setPayError(null);
                     setShowPayment(true);

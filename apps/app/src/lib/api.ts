@@ -1,5 +1,5 @@
 export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ?? "https://printq-api-ovw8.onrender.com"
+  process.env.NEXT_PUBLIC_API_URL || "https://printq-api-ovw8.onrender.com"
 ).replace(/\/+$/, "");
 
 const AUTH_TOKEN_KEY = "printq-auth-token";
@@ -134,6 +134,8 @@ export interface ApiOrder {
     pages?: number;
   };
   rejectReason?: string | null;
+  deliveryLocation?: string | null;
+  estimatedMinutes?: number | null;
   studentId?: string;
   student?: {
     id: string;
@@ -300,10 +302,9 @@ export const api = {
 
   getVendorProfile: () => request<ApiVendorProfile>("/api/vendor/profile"),
 
-  uploadDocument: (file: File, pages?: number) => {
+  uploadDocument: (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
-    if (pages !== undefined) formData.append("pages", String(pages));
     return request<ApiDocument>("/api/documents", { method: "POST", formData });
   },
 
@@ -342,31 +343,11 @@ export const api = {
     sides: "single" | "double";
     copies: number;
     paymentMethod: string;
+    deliveryLocation?: string;
   }) => request<ApiOrder>("/api/orders", { method: "POST", body }),
 
   getOrder: (orderId: string) =>
     request<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}`),
-
-  approveOrder: (orderId: string) =>
-    request<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/approve`, {
-      method: "PATCH",
-    }),
-
-  rejectOrder: (orderId: string, reason?: string) =>
-    request<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/reject`, {
-      method: "PATCH",
-      body: { reason: reason?.trim() || undefined },
-    }),
-
-  updateOrderStatus: (
-    orderId: string,
-    status: "printing" | "completed" | "rejected",
-    note?: string,
-  ) =>
-    request<ApiOrder>(`/api/orders/${encodeURIComponent(orderId)}/status`, {
-      method: "PATCH",
-      body: { status, note: note?.trim() || undefined },
-    }),
 
   getAgentStatus: () => request<ApiAgentStatus>("/api/agent/status"),
 };

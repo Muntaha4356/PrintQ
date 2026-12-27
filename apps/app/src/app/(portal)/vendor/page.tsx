@@ -14,7 +14,7 @@ type Filter = "all" | OrderStatus;
 
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All" },
-  { key: "paid", label: "Awaiting approval" },
+  { key: "paid", label: "Paid" },
   { key: "approved", label: "Queued" },
   { key: "printing", label: "Printing" },
   { key: "completed", label: "Completed" },
@@ -48,7 +48,7 @@ function StatBox({
 
 export default function VendorDashboardPage() {
   const { state, vendor, agentStatus } = useStore();
-  const [filter, setFilter] = useState<Filter>("paid");
+  const [filter, setFilter] = useState<Filter>("all");
 
   const orders = [...state.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const counts: Record<OrderStatus, number> = {
@@ -73,7 +73,7 @@ export default function VendorDashboardPage() {
             {vendor.shopName}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Review paid orders, approve print jobs and monitor the Print Agent.
+            Monitor paid orders, printing jobs and the Print Agent.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs sm:self-auto">
@@ -94,7 +94,7 @@ export default function VendorDashboardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatBox icon={FileIcon} label="Awaiting approval" value={counts.paid} hint="Paid – needs review" />
+        <StatBox icon={FileIcon} label="Paid orders" value={counts.paid} hint="Payment received" />
         <StatBox icon={ShieldIcon} label="Queued for printer" value={counts.approved} hint="Sent to Print Agent" />
         <StatBox icon={LogoIcon} label="Printing" value={counts.printing} hint="In progress now" />
         <StatBox icon={CheckIcon} label="Completed" value={counts.completed} hint="Ready for pickup" />

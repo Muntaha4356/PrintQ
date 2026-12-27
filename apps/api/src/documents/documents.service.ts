@@ -41,12 +41,9 @@ export class DocumentsService {
     if (!format) throw new BadRequestException("Only PDF, DOCX and PPTX files are supported");
 
     let pages: number;
-    if (pagesInput !== undefined && String(pagesInput).trim() !== "") {
-      pages = Number.parseInt(String(pagesInput), 10);
-      if (!Number.isInteger(pages) || pages < 1 || pages > 2000) {
-        throw new BadRequestException("pages must be an integer between 1 and 2000");
-      }
-    } else if (format === DocumentFormat.PDF) {
+    if (format === DocumentFormat.PDF) {
+      // Always derive the page count from the file itself; never trust a page
+      // count supplied by the client for pricing.
       try {
         const pdf = await PDFDocument.load(file.buffer, { updateMetadata: false });
         pages = pdf.getPageCount();
@@ -54,7 +51,12 @@ export class DocumentsService {
           throw new Error("Invalid PDF page count");
         }
       } catch {
-        throw new BadRequestException("Could not read the PDF page count; supply pages explicitly");
+        throw new BadRequestException("Could not read the PDF page count");
+      }
+    } else if (pagesInput !== undefined && String(pagesInput).trim() !== "") {
+      pages = Number.parseInt(String(pagesInput), 10);
+      if (!Number.isInteger(pages) || pages < 1 || pages > 2000) {
+        throw new BadRequestException("pages must be an integer between 1 and 2000");
       }
     } else {
       throw new BadRequestException("A page count is required for DOCX and PPTX uploads");
