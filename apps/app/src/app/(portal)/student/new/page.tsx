@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormatBadge } from "@/components/FormatBadge";
+import { MockPaymentModal } from "@/components/mock-payment-modal";
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -114,6 +115,7 @@ export default function NewOrderPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
   const [serverQuote, setServerQuote] = useState<PriceBreakdown | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
 
@@ -459,13 +461,6 @@ export default function NewOrderPage() {
                 </p>
               </div>
 
-              {payError && (
-                <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
-                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{payError}</span>
-                </div>
-              )}
-
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Button
                   variant="outline"
@@ -479,17 +474,13 @@ export default function NewOrderPage() {
                 </Button>
                 <Button
                   disabled={paying || validPages < 1}
-                  onClick={handlePay}
+                  onClick={() => {
+                    setPayError(null);
+                    setShowPayment(true);
+                  }}
                   className="px-5"
                 >
-                  {paying ? (
-                    <>
-                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
-                      Processing payment…
-                    </>
-                  ) : (
-                    `Pay ${formatPKR(displayBreakdown.total)}`
-                  )}
+                  Pay {formatPKR(displayBreakdown.total)}
                 </Button>
               </div>
             </div>
@@ -536,6 +527,23 @@ export default function NewOrderPage() {
           )}
         </Card>
       </div>
+
+      {showPayment && (
+        <MockPaymentModal
+          method={paymentMethod}
+          amount={displayBreakdown.total}
+          paying={paying}
+          error={payError}
+          onCancel={() => {
+            if (paying) return;
+            setShowPayment(false);
+            setPayError(null);
+          }}
+          onConfirm={() => {
+            void handlePay();
+          }}
+        />
+      )}
     </div>
   );
 }
