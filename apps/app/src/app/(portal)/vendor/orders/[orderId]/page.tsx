@@ -23,6 +23,7 @@ export default function VendorOrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const {
     state,
+    agentStatus,
     approveOrder,
     rejectOrder,
     startPrinting,
@@ -34,6 +35,8 @@ export default function VendorOrderDetailPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [showFail, setShowFail] = useState(false);
   const [failReason, setFailReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const order = state.orders.find((o) => o.id === orderId);
   if (!order) {
@@ -49,21 +52,46 @@ export default function VendorOrderDetailPage() {
   const student = state.students.find((s) => s.id === order.studentId);
   const breakdown = priceBreakdown(order.options);
 
+  const runAction = async (action: () => Promise<void>): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "The action could not be completed.",
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleApprove = () => {
-    approveOrder(order.id);
-    setShowReject(false);
+    void runAction(async () => {
+      await approveOrder(order.id);
+      setShowReject(false);
+    });
   };
 
   const handleReject = () => {
-    rejectOrder(order.id, rejectReason);
-    setShowReject(false);
-    setRejectReason("");
+    const reason = rejectReason;
+    void runAction(async () => {
+      await rejectOrder(order.id, reason);
+      setShowReject(false);
+      setRejectReason("");
+    });
   };
 
   const handleFail = () => {
-    failPrinting(order.id, failReason);
-    setShowFail(false);
-    setFailReason("");
+    const reason = failReason;
+    void runAction(async () => {
+      await failPrinting(order.id, reason);
+      setShowFail(false);
+      setFailReason("");
+    });
   };
 
   return (
@@ -146,6 +174,12 @@ export default function VendorOrderDetailPage() {
           >
             <h2 className="text-sm font-semibold text-foreground">Vendor actions</h2>
             <div className="mt-4 space-y-3">
+              {actionError && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-300/70 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{actionError}</span>
+                </div>
+              )}
               {order.status === "paid" && (
                 <>
                   <p className="text-sm leading-relaxed text-muted-foreground">
@@ -153,6 +187,7 @@ export default function VendorOrderDetailPage() {
                     the Print Agent.
                   </p>
                   <Button
+                    disabled={busy}
                     onClick={handleApprove}
                     className="w-full bg-primary text-white hover:bg-primary/90"
                   >
@@ -160,7 +195,12 @@ export default function VendorOrderDetailPage() {
                     Approve & queue for printing
                   </Button>
                   {!showReject ? (
-                    <Button variant="outline" onClick={() => setShowReject(true)} className={`w-full ${ROSE_BTN}`}>
+                    <Button
+                      disabled={busy}
+                      variant="outline"
+                      onClick={() => setShowReject(true)}
+                      className={`w-full ${ROSE_BTN}`}
+                    >
                       <XIcon className="h-4 w-4" />
                       Reject order
                     </Button>
@@ -194,7 +234,7 @@ export default function VendorOrderDetailPage() {
                         </Button>
                         <Button
                           size="sm"
-                          disabled={!rejectReason.trim()}
+                          disabled={busy || !rejectReason.trim()}
                           onClick={handleReject}
                           className="flex-1 bg-rose-600 text-white hover:bg-rose-500"
                         >
@@ -215,7 +255,7 @@ export default function VendorOrderDetailPage() {
                     </span>
                     Queued for the Print Agent – waiting to pick up the job
                   </div>
-                  <Button onClick={() => startPrinting(order.id)} className="w-full">
+                  <Button disabled={busy} onClick={() => void runAction(() => startPrinting(order.id))} className="w-full">
                     Simulate Print Agent: start printing
                   </Button>
                   <p className="text-xs leading-relaxed text-muted-foreground">
@@ -232,17 +272,23 @@ export default function VendorOrderDetailPage() {
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00A6D6] opacity-75" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00A6D6]" />
                     </span>
-                    Print Agent is printing on {state.vendors.find((v) => v.id === state.activeVendorId)?.printerName ?? "the connected printer"}
+                    Print Agent is printing on {agentStatus?.printer ?? state.vendors.find((v) => v.id === state.activeVendorId)?.printerName ?? "the connected printer"}
                   </div>
                   <Button
-                    onClick={() => completeOrder(order.id)}
+                    disabled={busy}
+                    onClick={() => void runAction(() => completeOrder(order.id))}
                     className="w-full bg-primary text-white hover:bg-primary/90"
                   >
                     <CheckIcon className="h-4 w-4" />
                     Mark as completed
                   </Button>
                   {!showFail ? (
-                    <Button variant="outline" onClick={() => setShowFail(true)} className={`w-full ${ROSE_BTN}`}>
+                    <Button
+                      disabled={busy}
+                      variant="outline"
+                      onClick={() => setShowFail(true)}
+                      className={`w-full ${ROSE_BTN}`}
+                    >
                       <AlertIcon className="h-4 w-4" />
                       Report printing error
                     </Button>
@@ -276,7 +322,7 @@ export default function VendorOrderDetailPage() {
                         </Button>
                         <Button
                           size="sm"
-                          disabled={!failReason.trim()}
+                          disabled={busy || !failReason.trim()}
                           onClick={handleFail}
                           className="flex-1 bg-rose-600 text-white hover:bg-rose-500"
                         >

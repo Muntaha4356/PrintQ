@@ -90,7 +90,6 @@ export function SettingsView({ role }: { role: Role }) {
     updatePreferencesFor,
     updateVendorProfile,
     logout,
-    resetDemo,
   } = useStore();
   const router = useRouter();
   const isStudent = role === "student";
@@ -101,26 +100,22 @@ export function SettingsView({ role }: { role: Role }) {
 
   const [printerName, setPrinterName] = useState(isStudent ? "" : vendor.printerName ?? "");
   const [printerSaved, setPrinterSaved] = useState(false);
+  const [printerError, setPrinterError] = useState<string | null>(null);
 
   const handleLogout = () => {
-    logout();
+    void logout();
     router.push("/login");
   };
 
-  const handleReset = () => {
-    if (
-      window.confirm(
-        "Reset sample data and sign out? This restores the original accounts and orders.",
-      )
-    ) {
-      resetDemo();
-      router.push("/");
+  const handlePrinterSave = async () => {
+    setPrinterError(null);
+    try {
+      await updateVendorProfile({ printerName });
+      setPrinterSaved(true);
+    } catch (error) {
+      setPrinterSaved(false);
+      setPrinterError(error instanceof Error ? error.message : "Could not update the printer.");
     }
-  };
-
-  const handlePrinterSave = () => {
-    updateVendorProfile({ printerName });
-    setPrinterSaved(true);
   };
 
   return (
@@ -275,7 +270,14 @@ export function SettingsView({ role }: { role: Role }) {
                     setPrinterSaved(false);
                   }}
                 />
-                <Button type="button" onClick={handlePrinterSave} className="shrink-0">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setPrinterSaved(false);
+                    void handlePrinterSave();
+                  }}
+                  className="shrink-0"
+                >
                   Save
                 </Button>
               </div>
@@ -285,8 +287,12 @@ export function SettingsView({ role }: { role: Role }) {
                   Printer updated
                 </p>
               )}
+              {printerError && (
+                <p className="mt-2 text-xs font-medium text-destructive">{printerError}</p>
+              )}
               <p className="mt-1.5 text-xs text-muted-foreground">
-                The Print Agent on the vendor computer will target this printer.
+                Shown on your profile. The Print Agent reports the printer it is actually connected
+                to on the dashboard.
               </p>
             </div>
           </Card>
@@ -298,16 +304,12 @@ export function SettingsView({ role }: { role: Role }) {
       >
         <h2 className="text-sm font-semibold text-foreground">Account</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Signed in as {accountName} ({accountEmail}). This build stores everything locally in your
-          browser until the backend is connected.
+          Signed in as {accountName} ({accountEmail}).
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button type="button" variant="outline" onClick={handleLogout}>
             <LogOutIcon className="h-4 w-4" />
             Log out
-          </Button>
-          <Button type="button" variant="outline" onClick={handleReset} className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive">
-            Reset sample data
           </Button>
         </div>
       </Card>

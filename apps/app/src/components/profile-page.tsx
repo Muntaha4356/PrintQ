@@ -70,19 +70,26 @@ export function ProfilePage({ role }: { role: Role }) {
   const [printerName, setPrinterName] = useState(isStudent ? "" : vendor.printerName ?? "");
   const [phone, setPhone] = useState(isStudent ? activeStudent.phone ?? "" : vendor.phone ?? "");
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const email = isStudent ? activeStudent.email : vendor.email;
   const initials = isStudent ? activeStudent.initials : vendor.initials;
   const displayName = isStudent ? activeStudent.name : vendor.shopName;
   const avatar = (isStudent ? activeStudent.avatar : vendor.avatar) ?? defaultAvatarFor(isStudent);
 
-  const handleAvatarSelect = (nextAvatar: string) => {
-    if (isStudent) {
-      updateStudentProfile({ avatar: nextAvatar });
-    } else {
-      updateVendorProfile({ avatar: nextAvatar });
+  const handleAvatarSelect = async (nextAvatar: string) => {
+    setError(null);
+    try {
+      if (isStudent) {
+        await updateStudentProfile({ avatar: nextAvatar });
+      } else {
+        await updateVendorProfile({ avatar: nextAvatar });
+      }
+      setSaved(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the avatar.");
     }
-    setSaved(false);
   };
 
   const orders = state.orders.filter((order) =>
@@ -95,14 +102,23 @@ export function ProfilePage({ role }: { role: Role }) {
 
   const touch = () => setSaved(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isStudent) {
-      updateStudentProfile({ name, studentId, department, phone });
-    } else {
-      updateVendorProfile({ name, shopName, phone, printerName });
+    if (saving) return;
+    setError(null);
+    setSaving(true);
+    try {
+      if (isStudent) {
+        await updateStudentProfile({ name, studentId, department, phone });
+      } else {
+        await updateVendorProfile({ name, shopName, phone, printerName });
+      }
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your profile.");
+    } finally {
+      setSaving(false);
     }
-    setSaved(true);
   };
 
   return (
@@ -290,8 +306,16 @@ export function ProfilePage({ role }: { role: Role }) {
               </div>
             </div>
 
+            {error && (
+              <p className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+
             <div className="mt-6 flex justify-end">
-              <Button type="submit">Save changes</Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Save changes"}
+              </Button>
             </div>
           </form>
         </Card>
@@ -318,7 +342,9 @@ export function ProfilePage({ role }: { role: Role }) {
                   src={src}
                   label={`Girl avatar ${index + 1}`}
                   selected={avatar === src}
-                  onClick={() => handleAvatarSelect(src)}
+                  onClick={() => {
+                    void handleAvatarSelect(src);
+                  }}
                 />
               ))}
             </div>
@@ -332,7 +358,9 @@ export function ProfilePage({ role }: { role: Role }) {
                   src={src}
                   label={`Boy avatar ${index + 1}`}
                   selected={avatar === src}
-                  onClick={() => handleAvatarSelect(src)}
+                  onClick={() => {
+                    void handleAvatarSelect(src);
+                  }}
                 />
               ))}
             </div>

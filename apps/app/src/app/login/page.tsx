@@ -13,7 +13,7 @@ import {
 import { AlertIcon, ChevronRightIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
-import type { Role, Student, Vendor } from "@/lib/types";
+import type { Role } from "@/lib/types";
 
 function Sparkle({ className }: { className?: string }) {
   return (
@@ -28,11 +28,12 @@ function Sparkle({ className }: { className?: string }) {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { state, login } = useStore();
+  const { login } = useStore();
   const [role, setRole] = useState<Role>("student");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -41,24 +42,9 @@ export default function LoginPage() {
     }
   }, []);
 
-  const sampleVendor = state.vendors[0];
-
-  const fillStudent = (student: Student) => {
-    setRole("student");
-    setEmail(student.email);
-    setPassword("printq1234");
-    setError(null);
-  };
-
-  const fillVendor = (vendorAccount: Vendor) => {
-    setRole("vendor");
-    setEmail(vendorAccount.email);
-    setPassword("printq1234");
-    setError(null);
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (loading) return;
     setError(null);
 
     const trimmedEmail = email.trim().toLowerCase();
@@ -66,17 +52,24 @@ export default function LoginPage() {
       setError("Enter a valid email address.");
       return;
     }
-    if (password.length < 4) {
-      setError("Password must be at least 4 characters.");
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
       return;
     }
 
-    const result = login(role, trimmedEmail);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    setLoading(true);
+    try {
+      const result = await login(role, trimmedEmail, password);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.push(role === "student" ? "/student" : "/vendor");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not log in.");
+    } finally {
+      setLoading(false);
     }
-    router.push(role === "student" ? "/student" : "/vendor");
   };
 
   return (
@@ -116,7 +109,7 @@ export default function LoginPage() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={role === "student" ? "you@campus.edu.pk" : sampleVendor?.email}
+          placeholder={role === "student" ? "you@campus.edu.pk" : "shop@printhub.pk"}
         />
 
         <PasswordField
@@ -126,7 +119,7 @@ export default function LoginPage() {
           onChange={setPassword}
           placeholder="••••••••"
           autoComplete="current-password"
-          hint="Use at least 4 characters."
+          hint="Use at least 6 characters."
         />
 
         {error && (
@@ -136,42 +129,20 @@ export default function LoginPage() {
           </div>
         )}
 
-        <Button type="submit" className="h-12 w-full rounded-xl px-5 text-[15px]">
-          {role === "student" ? "Log in as student" : "Log in as vendor"}
-          <ChevronRightIcon className="h-4 w-4" />
+        <Button type="submit" disabled={loading} className="h-12 w-full rounded-xl px-5 text-[15px]">
+          {loading ? (
+            <>
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+              Logging in…
+            </>
+          ) : (
+            <>
+              {role === "student" ? "Log in as student" : "Log in as vendor"}
+              <ChevronRightIcon className="h-4 w-4" />
+            </>
+          )}
         </Button>
       </form>
-
-      <div className="mt-6 rounded-xl border border-border/70 bg-card/70 p-4">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-          Quick sign-in
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {state.students.map((student) => (
-            <button
-              key={student.id}
-              type="button"
-              onClick={() => fillStudent(student)}
-              className="rounded-lg border border-border/80 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
-            >
-              {student.name}
-            </button>
-          ))}
-          {state.vendors.map((vendorAccount) => (
-            <button
-              key={vendorAccount.id}
-              type="button"
-              onClick={() => fillVendor(vendorAccount)}
-              className="rounded-lg border border-border/80 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
-            >
-              {vendorAccount.shopName} (vendor)
-            </button>
-          ))}
-        </div>
-        <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-          Choose an account to fill the form, then sign in.
-        </p>
-      </div>
 
       <p className="mt-6 text-center text-sm text-foreground/80">
         New to PrintQ?{" "}

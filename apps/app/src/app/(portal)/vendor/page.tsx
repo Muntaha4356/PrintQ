@@ -47,7 +47,7 @@ function StatBox({
 }
 
 export default function VendorDashboardPage() {
-  const { state, vendor } = useStore();
+  const { state, vendor, agentStatus } = useStore();
   const [filter, setFilter] = useState<Filter>("paid");
 
   const orders = [...state.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -60,6 +60,9 @@ export default function VendorDashboardPage() {
   };
 
   const visible = filter === "all" ? orders : orders.filter((o) => o.status === filter);
+
+  const agentConnected = Boolean(agentStatus?.connected);
+  const agentPrinter = agentStatus?.printer ?? vendor.printerName ?? "Default printer";
 
   return (
     <div className="space-y-7">
@@ -75,10 +78,18 @@ export default function VendorDashboardPage() {
         </div>
         <div className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs sm:self-auto">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00A6D6] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00A6D6]" />
+            {agentConnected && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00A6D6] opacity-75" />
+            )}
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${
+                agentConnected ? "bg-[#00A6D6]" : "bg-muted-foreground/50"
+              }`}
+            />
           </span>
-          Print Agent connected · {vendor.printerName ?? "Default printer"}
+          {agentConnected
+            ? `Print Agent connected · ${agentPrinter}`
+            : "Print Agent offline"}
         </div>
       </div>
 

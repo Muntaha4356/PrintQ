@@ -40,7 +40,7 @@ export function LandingHeader() {
   };
 
   const handleLogout = () => {
-    logout();
+    void logout();
     setOpen(false);
     router.push("/");
   };

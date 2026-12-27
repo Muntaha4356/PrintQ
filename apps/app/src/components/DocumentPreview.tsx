@@ -1,6 +1,7 @@
 "use client";
 
-import { useStore } from "@/lib/store";
+import { useEffect, useState } from "react";
+import { api, documentPreviewUrl } from "@/lib/api";
 import type { DocumentMeta } from "@/lib/types";
 
 const LINE_WIDTHS = [92, 78, 86, 64, 95, 72, 88, 56, 90, 74, 82, 68];
@@ -40,8 +41,33 @@ function PreviewPage({ document }: { document: DocumentMeta }) {
 }
 
 export function DocumentPreview({ document }: { document: DocumentMeta }) {
-  const { previewUrls } = useStore();
-  const url = previewUrls[document.id];
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (document.format !== "pdf" || !document.id) {
+      setUrl(null);
+      setFailed(false);
+      return;
+    }
+
+    let cancelled = false;
+    setUrl(null);
+    setFailed(false);
+
+    api
+      .getPreviewToken(document.id)
+      .then(({ token }) => {
+        if (!cancelled) setUrl(documentPreviewUrl(document.id, token));
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [document.id, document.format]);
 
   if (url && document.format === "pdf") {
     return (
@@ -51,9 +77,15 @@ export function DocumentPreview({ document }: { document: DocumentMeta }) {
           src={url}
           className="h-[420px] w-full rounded-xl border border-border bg-card"
         />
-        <p className="text-xs text-muted-foreground">
-          Showing the uploaded PDF file (in-session preview).
-        </p>
+        <p className="text-xs text-muted-foreground">Showing the uploaded PDF file.</p>
+      </div>
+    );
+  }
+
+  if (document.format === "pdf" && !failed) {
+    return (
+      <div className="flex h-[420px] items-center justify-center rounded-xl border border-border bg-secondary/40">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
       </div>
     );
   }
@@ -64,7 +96,9 @@ export function DocumentPreview({ document }: { document: DocumentMeta }) {
         <PreviewPage document={document} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Document preview – DOCX/PPTX conversion is handled by the backend and print agent.
+        {failed
+          ? "Could not load the PDF preview. The document may no longer be available."
+          : "Document preview – DOCX/PPTX conversion is handled by the backend and print agent."}
       </p>
     </div>
   );

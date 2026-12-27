@@ -1,16 +1,37 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { formatPKR, PAYMENT_LABELS } from "./format";
-import { computePrice } from "./pricing";
-import { randomAvatar } from "./avatars";
-import { createSeedState } from "./seed";
+import {
+  api,
+  ApiError,
+  getErrorMessage,
+  readToken,
+  writeToken,
+  type ApiAgentStatus,
+  type ApiOrder,
+  type ApiPreferences,
+  type ApiUser,
+  type ApiVendorProfile,
+} from "./api";
+import {
+  DEFAULT_PREFERENCES,
+  extractOrderStudents,
+  mapApiDocument,
+  mapApiOrder,
+  mapApiUserToStudent,
+  mapApiUserToVendor,
+  mapPreferences,
+  mapVendorProfile,
+  mergeStudents,
+  normalizeRole,
+} from "./mappers";
+import type { PriceBreakdown } from "./pricing";
 import type {
-  Actor,
   AppState,
   CreateOrderInput,
+  DocumentMeta,
   Order,
-  OrderStatus,
+  PrintOptions,
   Role,
   Session,
   Student,
@@ -18,62 +39,10 @@ import type {
   Vendor,
 } from "./types";
 
-const STORAGE_KEY = "printq-app-v2";
-
-export const DEFAULT_PREFERENCES: UserPreferences = {
-  emailUpdates: true,
-  statusAlerts: true,
-  defaultColor: false,
-  defaultSides: "single",
-  defaultCopies: 1,
-};
-
-function isValidState(parsed: AppState): boolean {
-  return (
-    parsed &&
-    Array.isArray(parsed.orders) &&
-    Array.isArray(parsed.students) &&
-    parsed.students.length > 0 &&
-    Array.isArray(parsed.vendors) &&
-    parsed.vendors.length > 0 &&
-    Boolean(parsed.activeVendorId) &&
-    typeof parsed.preferences === "object" &&
-    parsed.preferences !== null &&
-    "session" in parsed
-  );
-}
-
-function initialsFromName(name: string, fallback: string): string {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .slice(0, 2)
-      .join("") || fallback
-  );
-}
-
-function withEvent(
-  order: Order,
-  status: OrderStatus,
-  note: string,
-  by: Actor,
-  extra?: Partial<Order>,
-): Order {
-  const at = new Date().toISOString();
-  return {
-    ...order,
-    ...extra,
-    status,
-    updatedAt: at,
-    history: [...order.history, { status, at, note, by }],
-  };
-}
-
 interface RegisterStudentInput {
   name: string;
   email: string;
+  password: string;
   studentId: string;
   phone?: string;
 }
@@ -84,6 +53,7 @@ interface RegisterVendorInput {
   name: string;
   shopName: string;
   email: string;
+  password: string;
   phone?: string;
   printerName?: string;
 }
@@ -92,8 +62,12 @@ type RegisterVendorResult = { ok: true; vendor: Vendor } | { ok: false; error: s
 
 type LoginResult = { ok: true } | { ok: false; error: string };
 
-type StudentProfilePatch = Partial<Pick<Student, "name" | "studentId" | "phone" | "department" | "avatar">>;
-type VendorProfilePatch = Partial<Pick<Vendor, "name" | "shopName" | "phone" | "printerName" | "avatar">>;
+type StudentProfilePatch = Partial<
+  Pick<Student, "name" | "studentId" | "phone" | "department" | "avatar">
+>;
+type VendorProfilePatch = Partial<
+  Pick<Vendor, "name" | "shopName" | "phone" | "printerName" | "avatar">
+>;
 
 interface StoreValue {
   state: AppState;
@@ -102,362 +76,504 @@ interface StoreValue {
   activeStudent: Student;
   vendor: Vendor;
   preferencesFor: (userId: string) => UserPreferences;
-  previewUrls: Record<string, string>;
-  login: (role: Role, email: string) => LoginResult;
-  logout: () => void;
-  registerStudent: (input: RegisterStudentInput) => RegisterStudentResult;
-  registerVendor: (input: RegisterVendorInput) => RegisterVendorResult;
-  updateStudentProfile: (patch: StudentProfilePatch) => void;
-  updateVendorProfile: (patch: VendorProfilePatch) => void;
-  updatePreferencesFor: (userId: string, patch: Partial<UserPreferences>) => void;
-  createOrder: (input: CreateOrderInput) => Order;
-  approveOrder: (orderId: string) => void;
-  rejectOrder: (orderId: string, reason: string) => void;
-  startPrinting: (orderId: string) => void;
-  completeOrder: (orderId: string) => void;
-  failPrinting: (orderId: string, reason: string) => void;
-  registerPreview: (documentId: string, url: string) => void;
-  resetDemo: () => void;
+  agentStatus: ApiAgentStatus | null;
+  login: (role: Role, email: string, password: string) => Promise<LoginResult>;
+  logout: () => Promise<void>;
+  registerStudent: (input: RegisterStudentInput) => Promise<RegisterStudentResult>;
+  registerVendor: (input: RegisterVendorInput) => Promise<RegisterVendorResult>;
+  updateStudentProfile: (patch: StudentProfilePatch) => Promise<void>;
+  updateVendorProfile: (patch: VendorProfilePatch) => Promise<void>;
+  updatePreferencesFor: (userId: string, patch: Partial<UserPreferences>) => Promise<void>;
+  uploadDocument: (file: File, pages: number) => Promise<DocumentMeta>;
+  createOrder: (input: CreateOrderInput) => Promise<Order>;
+  approveOrder: (orderId: string) => Promise<void>;
+  rejectOrder: (orderId: string, reason: string) => Promise<void>;
+  startPrinting: (orderId: string) => Promise<void>;
+  completeOrder: (orderId: string) => Promise<void>;
+  failPrinting: (orderId: string, reason: string) => Promise<void>;
+  quotePrice: (options: Pick<PrintOptions, "color" | "sides" | "copies" | "pages">) => Promise<PriceBreakdown>;
+}
+
+const EMPTY_STUDENT: Student = {
+  id: "",
+  name: "",
+  email: "",
+  studentId: "",
+  initials: "",
+};
+
+const EMPTY_VENDOR: Vendor = {
+  id: "",
+  name: "",
+  email: "",
+  shopName: "PrintQ Print Shop",
+  initials: "PQ",
+};
+
+function createEmptyState(): AppState {
+  return {
+    students: [],
+    vendors: [],
+    orders: [],
+    activeStudentId: "",
+    activeVendorId: "",
+    session: null,
+    preferences: {},
+    nextOrderNumber: 0,
+  };
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(createSeedState);
+  const [state, setState] = useState<AppState>(createEmptyState);
   const [hydrated, setHydrated] = useState(false);
-  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [agentStatus, setAgentStatus] = useState<ApiAgentStatus | null>(null);
 
-  // Load saved demo state after mount so server and client first render match.
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as AppState;
-        if (isValidState(parsed)) {
-          setState(parsed);
-        }
-      }
-    } catch {
-      // Corrupt storage – keep fresh seed data.
+  const applySession = async (
+    user: ApiUser,
+  ): Promise<{ student: Student | null; vendor: Vendor | null }> => {
+    const role = normalizeRole(user.role);
+
+    const ordersPromise: Promise<ApiOrder[]> = api.listOrders().catch(() => []);
+    const preferencesPromise: Promise<ApiPreferences | null> = api
+      .getPreferences()
+      .catch(() => null);
+    const vendorPromise: Promise<ApiVendorProfile | null> =
+      role === "student" ? api.getVendorProfile().catch(() => null) : Promise.resolve(null);
+
+    const [ordersRaw, preferencesRaw, vendorProfile] = await Promise.all([
+      ordersPromise,
+      preferencesPromise,
+      vendorPromise,
+    ]);
+
+    const orders = ordersRaw.map(mapApiOrder);
+    const orderStudents = extractOrderStudents(ordersRaw);
+
+    if (role === "student") {
+      const student = mapApiUserToStudent(user);
+      const publicVendor = vendorProfile ? mapVendorProfile(vendorProfile) : EMPTY_VENDOR;
+      const students = mergeStudents([student], orderStudents);
+
+      setState({
+        students,
+        vendors: publicVendor.id ? [publicVendor] : [],
+        orders,
+        activeStudentId: student.id,
+        activeVendorId: publicVendor.id,
+        session: { role: "student", userId: student.id },
+        preferences: preferencesRaw
+          ? { [student.id]: mapPreferences(preferencesRaw) }
+          : {},
+        nextOrderNumber: 0,
+      });
+      setAgentStatus(null);
+      return { student, vendor: publicVendor };
     }
-    setHydrated(true);
+
+    const vendor = mapApiUserToVendor(user);
+    const students = orderStudents;
+
+    setState({
+      students,
+      vendors: [vendor],
+      orders,
+      activeStudentId: "",
+      activeVendorId: vendor.id,
+      session: { role: "vendor", userId: vendor.id },
+      preferences: preferencesRaw ? { [vendor.id]: mapPreferences(preferencesRaw) } : {},
+      nextOrderNumber: 0,
+    });
+
+    void api
+      .getAgentStatus()
+      .then(setAgentStatus)
+      .catch(() => setAgentStatus(null));
+
+    return { student: null, vendor };
+  };
+
+  // Restore the saved session once on mount.
+  useEffect(() => {
+    let cancelled = false;
+
+    const bootstrap = async () => {
+      const token = readToken();
+      if (!token) {
+        if (!cancelled) setHydrated(true);
+        return;
+      }
+
+      try {
+        const user = await api.getMe();
+        if (cancelled) return;
+        await applySession(user);
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          writeToken(null);
+        }
+        if (!cancelled) {
+          setState(createEmptyState());
+          setAgentStatus(null);
+        }
+      } finally {
+        if (!cancelled) setHydrated(true);
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keep orders (and the agent status for vendors) fresh while signed in.
   useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Storage might be full or unavailable; the demo still works in-memory.
-    }
-  }, [state, hydrated]);
+    const role = state.session?.role;
+    const userId = state.session?.userId;
+    if (!role || !userId) return;
+
+    let cancelled = false;
+
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+
+      try {
+        const raw = await api.listOrders();
+        if (cancelled) return;
+        const orders = raw.map(mapApiOrder);
+        const orderStudents = extractOrderStudents(raw);
+
+        setState((previous) => {
+          if (
+            !previous.session ||
+            previous.session.role !== role ||
+            previous.session.userId !== userId
+          ) {
+            return previous;
+          }
+          if (role === "student") {
+            const currentStudent = previous.students.find((s) => s.id === userId);
+            return {
+              ...previous,
+              orders,
+              students: currentStudent
+                ? mergeStudents([currentStudent], orderStudents)
+                : orderStudents,
+            };
+          }
+          return {
+            ...previous,
+            orders,
+            students: mergeStudents(previous.students, orderStudents),
+            activeStudentId: previous.activeStudentId || orderStudents[0]?.id || "",
+          };
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          writeToken(null);
+          setState(createEmptyState());
+          setAgentStatus(null);
+          return;
+        }
+        // Background refresh failed – keep the last known data.
+      }
+
+      if (role === "student") {
+        try {
+          const profile = await api.getVendorProfile();
+          if (!cancelled && profile) {
+            const publicVendor = mapVendorProfile(profile);
+            setState((previous) =>
+              previous.session?.role === "student"
+                ? { ...previous, vendors: [publicVendor], activeVendorId: publicVendor.id }
+                : previous,
+            );
+          }
+        } catch {
+          // No vendor registered yet – keep the placeholder shop name.
+        }
+      }
+
+      if (role === "vendor") {
+        try {
+          const status = await api.getAgentStatus();
+          if (!cancelled) setAgentStatus(status);
+        } catch {
+          if (!cancelled) setAgentStatus(null);
+        }
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 15000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [state.session?.role, state.session?.userId]);
 
   const session = state.session;
+
   const activeStudent =
-    state.students.find((s) => s.id === state.activeStudentId) ?? state.students[0];
-  const vendor = state.vendors.find((v) => v.id === state.activeVendorId) ?? state.vendors[0];
+    session?.role === "student"
+      ? state.students.find((student) => student.id === state.activeStudentId) ??
+        state.students[0] ??
+        EMPTY_STUDENT
+      : EMPTY_STUDENT;
+
+  const vendor =
+    session?.role === "vendor"
+      ? state.vendors.find((account) => account.id === state.activeVendorId) ??
+        state.vendors[0] ??
+        EMPTY_VENDOR
+      : state.vendors[0] ?? EMPTY_VENDOR;
 
   const preferencesFor = (userId: string): UserPreferences =>
     state.preferences[userId] ?? DEFAULT_PREFERENCES;
 
-  const updatePreferencesFor = (userId: string, patch: Partial<UserPreferences>) => {
-    setState((prev) => {
-      const current = prev.preferences[userId] ?? DEFAULT_PREFERENCES;
-      return {
-        ...prev,
-        preferences: { ...prev.preferences, [userId]: { ...current, ...patch } },
-      };
-    });
-  };
-
-  const login = (role: Role, email: string): LoginResult => {
-    const normalized = email.trim().toLowerCase();
-
-    if (role === "student") {
-      const student = state.students.find((s) => s.email.toLowerCase() === normalized);
-      if (!student) {
+  const login = async (role: Role, email: string, password: string): Promise<LoginResult> => {
+    try {
+      const data = await api.login({ email: email.trim().toLowerCase(), password, role });
+      if (!data?.token || !data?.user) {
+        return { ok: false, error: "Unexpected response from the server." };
+      }
+      const actualRole = normalizeRole(data.user.role);
+      if (actualRole !== role) {
         return {
           ok: false,
-          error:
-            "No student account matches that email. Try one of the accounts below or sign up first.",
+          error: `This account is registered as a ${actualRole}, not a ${role}.`,
         };
       }
-      setState((prev) => ({
-        ...prev,
-        session: { role: "student", userId: student.id },
-        activeStudentId: student.id,
-      }));
+      writeToken(data.token);
+      await applySession(data.user);
       return { ok: true };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error, "Could not log in.") };
     }
-
-    const vendorAccount = state.vendors.find((v) => v.email.toLowerCase() === normalized);
-    if (!vendorAccount) {
-      return {
-        ok: false,
-        error: "No vendor account matches that email. Try the vendor account below or sign up first.",
-      };
-    }
-    setState((prev) => ({
-      ...prev,
-      session: { role: "vendor", userId: vendorAccount.id },
-      activeVendorId: vendorAccount.id,
-    }));
-    return { ok: true };
   };
 
-  const logout = () => {
-    setState((prev) => ({ ...prev, session: null }));
+  const logout = async (): Promise<void> => {
+    const token = readToken();
+    writeToken(null);
+    setState(createEmptyState());
+    setAgentStatus(null);
+    if (token) {
+      try {
+        await api.logout(token);
+      } catch {
+        // Token is already forgotten locally; revocation is best-effort.
+      }
+    }
   };
 
-  const registerStudent = (input: RegisterStudentInput): RegisterStudentResult => {
-    const email = input.email.trim().toLowerCase();
-    if (state.students.some((s) => s.email.toLowerCase() === email)) {
-      return {
-        ok: false,
-        error: "An account with this email already exists. Try logging in instead.",
-      };
+  const registerStudent = async (input: RegisterStudentInput): Promise<RegisterStudentResult> => {
+    try {
+      const data = await api.register({
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+        role: "student",
+        studentId: input.studentId.trim() || undefined,
+        phone: input.phone?.trim() || undefined,
+      });
+      if (!data?.token || !data?.user) {
+        return { ok: false, error: "Unexpected response from the server." };
+      }
+      writeToken(data.token);
+      const result = await applySession(data.user);
+      if (!result.student) return { ok: false, error: "Could not create the student account." };
+      return { ok: true, student: result.student };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error, "Could not create the account.") };
     }
+  };
 
-    const name = input.name.trim().replace(/\s+/g, " ");
-    const student: Student = {
-      id: `student-${crypto.randomUUID()}`,
-      name,
-      email,
-      studentId: input.studentId.trim() || "STUDENT",
-      phone: input.phone?.trim() || undefined,
-      avatar: randomAvatar(),
-      initials: initialsFromName(name, "ST"),
-    };
+  const registerVendor = async (input: RegisterVendorInput): Promise<RegisterVendorResult> => {
+    try {
+      const data = await api.register({
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+        role: "vendor",
+        shopName: input.shopName.trim(),
+        phone: input.phone?.trim() || undefined,
+        printerName: input.printerName?.trim() || undefined,
+      });
+      if (!data?.token || !data?.user) {
+        return { ok: false, error: "Unexpected response from the server." };
+      }
+      writeToken(data.token);
+      const result = await applySession(data.user);
+      if (!result.vendor) return { ok: false, error: "Could not create the vendor account." };
+      return { ok: true, vendor: result.vendor };
+    } catch (error) {
+      return { ok: false, error: getErrorMessage(error, "Could not register the print shop.") };
+    }
+  };
 
-    setState((prev) => ({
-      ...prev,
-      students: [...prev.students, student],
+  const updateStudentProfile = async (patch: StudentProfilePatch): Promise<void> => {
+    const body: Parameters<typeof api.updateMe>[0] = {};
+    if (patch.name !== undefined) body.name = patch.name.trim().replace(/\s+/g, " ");
+    if (patch.studentId !== undefined) body.studentId = patch.studentId.trim();
+    if (patch.department !== undefined) body.department = patch.department.trim();
+    if (patch.phone !== undefined) body.phone = patch.phone.trim();
+    if (patch.avatar !== undefined) body.avatar = patch.avatar;
+
+    const updated = await api.updateMe(body);
+    const student = mapApiUserToStudent(updated);
+
+    setState((previous) => ({
+      ...previous,
       activeStudentId: student.id,
-      session: { role: "student", userId: student.id },
+      students: previous.students.some((item) => item.id === student.id)
+        ? previous.students.map((item) => (item.id === student.id ? student : item))
+        : [...previous.students, student],
     }));
-    return { ok: true, student };
   };
 
-  const registerVendor = (input: RegisterVendorInput): RegisterVendorResult => {
-    const email = input.email.trim().toLowerCase();
-    if (state.vendors.some((v) => v.email.toLowerCase() === email)) {
+  const updateVendorProfile = async (patch: VendorProfilePatch): Promise<void> => {
+    const body: Parameters<typeof api.updateMe>[0] = {};
+    if (patch.name !== undefined) body.name = patch.name.trim().replace(/\s+/g, " ");
+    if (patch.shopName !== undefined) body.shopName = patch.shopName.trim();
+    if (patch.phone !== undefined) body.phone = patch.phone.trim();
+    if (patch.printerName !== undefined) body.printerName = patch.printerName.trim();
+    if (patch.avatar !== undefined) body.avatar = patch.avatar;
+
+    const updated = await api.updateMe(body);
+    const account = mapApiUserToVendor(updated);
+
+    setState((previous) => ({
+      ...previous,
+      activeVendorId: account.id,
+      vendors: previous.vendors.some((item) => item.id === account.id)
+        ? previous.vendors.map((item) => (item.id === account.id ? account : item))
+        : [account],
+    }));
+  };
+
+  const updatePreferencesFor = async (
+    userId: string,
+    patch: Partial<UserPreferences>,
+  ): Promise<void> => {
+    setState((previous) => {
+      const current = previous.preferences[userId] ?? DEFAULT_PREFERENCES;
       return {
-        ok: false,
-        error: "A vendor account with this email already exists. Try logging in instead.",
-      };
-    }
-
-    const shopName = input.shopName.trim().replace(/\s+/g, " ");
-    const name = input.name.trim().replace(/\s+/g, " ") || shopName;
-    const vendorAccount: Vendor = {
-      id: `vendor-${crypto.randomUUID()}`,
-      name,
-      shopName,
-      email,
-      phone: input.phone?.trim() || undefined,
-      printerName: input.printerName?.trim() || "Default office printer",
-      avatar: randomAvatar(),
-      initials: initialsFromName(shopName, "VH"),
-    };
-
-    setState((prev) => ({
-      ...prev,
-      vendors: [...prev.vendors, vendorAccount],
-      activeVendorId: vendorAccount.id,
-      session: { role: "vendor", userId: vendorAccount.id },
-    }));
-    return { ok: true, vendor: vendorAccount };
-  };
-
-  const updateStudentProfile = (patch: StudentProfilePatch) => {
-    const userId = state.activeStudentId;
-
-    setState((prev) => ({
-      ...prev,
-      students: prev.students.map((student) => {
-        if (student.id !== userId) return student;
-        const nextName =
-          patch.name !== undefined
-            ? patch.name.trim().replace(/\s+/g, " ") || student.name
-            : student.name;
-        return {
-          ...student,
-          ...patch,
-          name: nextName,
-          studentId:
-            patch.studentId !== undefined
-              ? patch.studentId.trim() || student.studentId
-              : student.studentId,
-          phone:
-            patch.phone !== undefined ? patch.phone.trim() || undefined : student.phone,
-          department:
-            patch.department !== undefined
-              ? patch.department.trim() || undefined
-              : student.department,
-          initials:
-            patch.name !== undefined
-              ? initialsFromName(nextName, student.initials)
-              : student.initials,
-        };
-      }),
-    }));
-  };
-
-  const updateVendorProfile = (patch: VendorProfilePatch) => {
-    const userId = state.activeVendorId;
-
-    setState((prev) => ({
-      ...prev,
-      vendors: prev.vendors.map((vendorAccount) => {
-        if (vendorAccount.id !== userId) return vendorAccount;
-        const nextShopName =
-          patch.shopName !== undefined
-            ? patch.shopName.trim().replace(/\s+/g, " ") || vendorAccount.shopName
-            : vendorAccount.shopName;
-        const nextName =
-          patch.name !== undefined
-            ? patch.name.trim().replace(/\s+/g, " ") || vendorAccount.name
-            : vendorAccount.name;
-        return {
-          ...vendorAccount,
-          ...patch,
-          shopName: nextShopName,
-          name: nextName,
-          phone:
-            patch.phone !== undefined
-              ? patch.phone.trim() || undefined
-              : vendorAccount.phone,
-          printerName:
-            patch.printerName !== undefined
-              ? patch.printerName.trim() || vendorAccount.printerName
-              : vendorAccount.printerName,
-          initials:
-            patch.shopName !== undefined
-              ? initialsFromName(nextShopName, vendorAccount.initials)
-              : vendorAccount.initials,
-        };
-      }),
-    }));
-  };
-
-  // Preferences are keyed by user id and used by the Settings and New Order pages.
-
-  const createOrder = (input: CreateOrderInput): Order => {
-    const now = new Date().toISOString();
-    const total = computePrice(input.options);
-    const methodLabel = PAYMENT_LABELS[input.paymentMethod];
-    const order: Order = {
-      id: crypto.randomUUID(),
-      code: `PQ-${state.nextOrderNumber}`,
-      studentId: input.studentId,
-      document: input.document,
-      options: input.options,
-      total,
-      status: "paid",
-      createdAt: now,
-      updatedAt: now,
-      payment: {
-        method: input.paymentMethod,
-        reference: `TXN-${input.paymentMethod.slice(0, 2).toUpperCase()}-${Math.random()
-          .toString(36)
-          .slice(2, 8)
-          .toUpperCase()}`,
-        paidAt: now,
-        amount: total,
-      },
-      history: [
-        {
-          status: "paid",
-          at: now,
-          by: "student",
-          note: `${methodLabel} payment of ${formatPKR(total)} confirmed – awaiting vendor approval`,
+        ...previous,
+        preferences: {
+          ...previous.preferences,
+          [userId]: { ...current, ...patch },
         },
-      ],
-    };
+      };
+    });
 
-    setState((prev) => ({
-      ...prev,
-      orders: [order, ...prev.orders],
-      nextOrderNumber: prev.nextOrderNumber + 1,
+    try {
+      const saved = await api.updatePreferences(patch);
+      setState((previous) => ({
+        ...previous,
+        preferences: {
+          ...previous.preferences,
+          [userId]: mapPreferences(saved),
+        },
+      }));
+    } catch (error) {
+      console.warn(`Could not save preferences: ${getErrorMessage(error)}`);
+      try {
+        const latest = await api.getPreferences();
+        setState((previous) => ({
+          ...previous,
+          preferences: {
+            ...previous.preferences,
+            [userId]: mapPreferences(latest),
+          },
+        }));
+      } catch {
+        // Keep the optimistic value if the server can't be reached.
+      }
+    }
+  };
+
+  const uploadDocument = async (file: File, pages: number): Promise<DocumentMeta> => {
+    const raw = await api.uploadDocument(file, pages);
+    return mapApiDocument(raw, pages);
+  };
+
+  const createOrder = async (input: CreateOrderInput): Promise<Order> => {
+    const raw = await api.createOrder({
+      documentId: input.document.id,
+      color: input.options.color,
+      sides: input.options.sides,
+      copies: input.options.copies,
+      paymentMethod: input.paymentMethod,
+    });
+    const order = mapApiOrder(raw);
+    const orderStudents = extractOrderStudents([raw]);
+
+    setState((previous) => ({
+      ...previous,
+      orders: [order, ...previous.orders.filter((existing) => existing.id !== order.id)],
+      students: mergeStudents(previous.students, orderStudents),
     }));
+
     return order;
   };
 
-  const approveOrder = (orderId: string) => {
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((order) =>
-        order.id === orderId && order.status === "paid"
-          ? withEvent(order, "approved", "Approved by vendor – queued for the Print Agent", "vendor")
-          : order,
-      ),
+  const applyOrderResponse = (raw: ApiOrder): void => {
+    const order = mapApiOrder(raw);
+    const orderStudents = extractOrderStudents([raw]);
+
+    setState((previous) => ({
+      ...previous,
+      orders: previous.orders.some((existing) => existing.id === order.id)
+        ? previous.orders.map((existing) => (existing.id === order.id ? order : existing))
+        : [order, ...previous.orders],
+      students: mergeStudents(previous.students, orderStudents),
     }));
   };
 
-  const rejectOrder = (orderId: string, reason: string) => {
-    const trimmed = reason.trim() || "Rejected by vendor.";
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((order) =>
-        order.id === orderId && order.status === "paid"
-          ? withEvent(order, "rejected", trimmed, "vendor", { rejectReason: trimmed })
-          : order,
-      ),
-    }));
+  const approveOrder = async (orderId: string): Promise<void> => {
+    applyOrderResponse(await api.approveOrder(orderId));
   };
 
-  const startPrinting = (orderId: string) => {
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((order) =>
-        order.id === orderId && order.status === "approved"
-          ? withEvent(
-              order,
-              "printing",
-              "Print Agent started the job on Printer: Lab LaserJet 1020",
-              "agent",
-            )
-          : order,
-      ),
-    }));
+  const rejectOrder = async (orderId: string, reason: string): Promise<void> => {
+    applyOrderResponse(await api.rejectOrder(orderId, reason));
   };
 
-  const completeOrder = (orderId: string) => {
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((order) =>
-        order.id === orderId && order.status === "printing"
-          ? withEvent(
-              order,
-              "completed",
-              "Printed successfully – ready for pickup at PrintHub Campus",
-              "agent",
-            )
-          : order,
-      ),
-    }));
+  const startPrinting = async (orderId: string): Promise<void> => {
+    applyOrderResponse(await api.updateOrderStatus(orderId, "printing"));
   };
 
-  const failPrinting = (orderId: string, reason: string) => {
-    const trimmed = reason.trim() || "Unknown printer error.";
-    const message = `Printing error: ${trimmed}`;
-    setState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((order) =>
-        order.id === orderId && order.status === "printing"
-          ? withEvent(order, "rejected", message, "agent", { rejectReason: message })
-          : order,
-      ),
-    }));
+  const completeOrder = async (orderId: string): Promise<void> => {
+    applyOrderResponse(await api.updateOrderStatus(orderId, "completed"));
   };
 
-  const registerPreview = (documentId: string, url: string) => {
-    setPreviewUrls((prev) => ({ ...prev, [documentId]: url }));
+  const failPrinting = async (orderId: string, reason: string): Promise<void> => {
+    applyOrderResponse(
+      await api.updateOrderStatus(orderId, "rejected", reason.trim() || "Unknown printer error"),
+    );
   };
 
-  const resetDemo = () => {
-    setState(createSeedState());
-    setPreviewUrls({});
+  const quotePrice = async (
+    options: Pick<PrintOptions, "color" | "sides" | "copies" | "pages">,
+  ): Promise<PriceBreakdown> => {
+    const quote = await api.quote({
+      pages: options.pages,
+      color: options.color,
+      sides: options.sides,
+      copies: options.copies,
+    });
+    return {
+      ratePerPage: quote.ratePerPage,
+      pages: quote.pages,
+      copies: quote.copies,
+      total: quote.total,
+      modeLabel: options.color ? "Colour" : "Black & White",
+      sidesLabel: options.sides === "double" ? "Double-sided" : "Single-sided",
+    };
   };
 
   const value: StoreValue = {
@@ -467,7 +583,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     activeStudent,
     vendor,
     preferencesFor,
-    previewUrls,
+    agentStatus,
     login,
     logout,
     registerStudent,
@@ -475,14 +591,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateStudentProfile,
     updateVendorProfile,
     updatePreferencesFor,
+    uploadDocument,
     createOrder,
     approveOrder,
     rejectOrder,
     startPrinting,
     completeOrder,
     failPrinting,
-    registerPreview,
-    resetDemo,
+    quotePrice,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

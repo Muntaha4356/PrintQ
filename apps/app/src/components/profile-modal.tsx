@@ -28,6 +28,8 @@ export function ProfileModal({
   const [printerName, setPrinterName] = useState(isStudent ? "" : vendor.printerName ?? "");
   const [phone, setPhone] = useState(isStudent ? activeStudent.phone ?? "" : vendor.phone ?? "");
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const email = isStudent ? activeStudent.email : vendor.email;
   const initials = isStudent ? activeStudent.initials : vendor.initials;
@@ -44,14 +46,23 @@ export function ProfileModal({
 
   const touch = () => setSaved(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isStudent) {
-      updateStudentProfile({ name, studentId, department, phone });
-    } else {
-      updateVendorProfile({ name, shopName, phone, printerName });
+    if (saving) return;
+    setError(null);
+    setSaving(true);
+    try {
+      if (isStudent) {
+        await updateStudentProfile({ name, studentId, department, phone });
+      } else {
+        await updateVendorProfile({ name, shopName, phone, printerName });
+      }
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your profile.");
+    } finally {
+      setSaving(false);
     }
-    setSaved(true);
   };
 
   const modal = (
@@ -209,6 +220,12 @@ export function ProfileModal({
               />
             </div>
 
+            {error && (
+              <p className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
               {saved ? (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
@@ -224,7 +241,9 @@ export function ProfileModal({
                 <Button type="button" variant="outline" onClick={onClose}>
                   Cancel
                 </Button>
-                <Button type="submit">Save changes</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving…" : "Save changes"}
+                </Button>
               </div>
             </div>
           </form>

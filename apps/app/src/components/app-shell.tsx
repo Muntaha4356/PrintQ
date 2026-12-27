@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -247,7 +247,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  if (!hydrated) {
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!session) {
+      router.replace("/login");
+      return;
+    }
+    if (pathname.startsWith("/vendor") && session.role !== "vendor") {
+      router.replace("/student");
+    } else if (pathname.startsWith("/student") && session.role !== "student") {
+      router.replace("/vendor");
+    }
+  }, [hydrated, session, pathname, router]);
+
+  if (!hydrated || !session) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
@@ -255,14 +268,23 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const isStudent = !pathname.startsWith("/vendor");
+  const pathIsVendor = pathname.startsWith("/vendor");
+  if ((pathIsVendor && session.role !== "vendor") || (!pathIsVendor && session.role !== "student")) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      </div>
+    );
+  }
+
+  const isStudent = session.role === "student";
   const user = isStudent ? activeStudent : vendor;
   const avatar = user.avatar ?? defaultAvatarFor(isStudent);
   const links = isStudent ? STUDENT_LINKS : VENDOR_LINKS;
   const homePath = isStudent ? "/student" : "/vendor";
 
   const handleLogout = () => {
-    logout();
+    void logout();
     router.push("/");
   };
 

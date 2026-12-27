@@ -41,6 +41,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -51,8 +52,9 @@ export default function SignupPage() {
 
   const isStudent = role === "student";
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (loading) return;
     setError(null);
 
     if (name.trim().length < 2) {
@@ -73,32 +75,41 @@ export default function SignupPage() {
       return;
     }
 
-    if (isStudent) {
-      const result = registerStudent({
+    setLoading(true);
+    try {
+      if (isStudent) {
+        const result = await registerStudent({
+          name,
+          email: trimmedEmail,
+          password,
+          studentId,
+          phone,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.push("/student");
+        return;
+      }
+
+      const result = await registerVendor({
         name,
+        shopName,
         email: trimmedEmail,
-        studentId,
+        password,
         phone,
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      router.push("/student");
-      return;
+      router.push("/vendor");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the account.");
+    } finally {
+      setLoading(false);
     }
-
-    const result = registerVendor({
-      name,
-      shopName,
-      email: trimmedEmail,
-      phone,
-    });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    router.push("/vendor");
   };
 
   return (
@@ -228,9 +239,15 @@ export default function SignupPage() {
           </div>
         )}
 
-        <Button type="submit" className="h-12 w-full rounded-xl px-5 text-[15px]">
-          {isStudent ? "Create student account" : "Register print shop"}
-          <ChevronRightIcon className="h-4 w-4" />
+        <Button type="submit" disabled={loading} className="h-12 w-full rounded-xl px-5 text-[15px]">
+          {loading
+            ? isStudent
+              ? "Creating account…"
+              : "Registering print shop…"
+            : isStudent
+              ? "Create student account"
+              : "Register print shop"}
+          {!loading && <ChevronRightIcon className="h-4 w-4" />}
         </Button>
       </form>
 
